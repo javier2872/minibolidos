@@ -25,7 +25,7 @@ def shot(page, name):
 ALONE = """()=>{mode=0;goHome();loadTrack(0);state='race';count=0;paused=true;track.me.human=true;track.cars=[track.me];$('menu').hidden=true;$('pads').hidden=$('hud').hidden=false;}"""
 AIM = """([v,a])=>{const m=track.me,p=track.pts[10];Object.assign(m,{idx:10,prog:10,ang:p.ang+a,x:p.x+p.nx*88*Math.sign(a),y:p.y+p.ny*88*Math.sign(a),spin:0,boost:0,safe:0});m.vx=v*Math.cos(m.ang);m.vy=v*Math.sin(m.ang);cam.x=m.x;cam.y=m.y;}"""
 RUN = "s=>{for(let i=0;i<Math.round(s*120);i++)tick(STEP)}"
-AUTOPILOT = "()=>{humanControl=()=>aiControl(track.me);count=0;for(let i=0;i<120*200&&state==='race';i++)tick(STEP)}"
+AUTOPILOT = "()=>{const own=humanControl;humanControl=()=>aiControl(track.me);count=0;for(let i=0;i<120*200&&state==='race';i++)tick(STEP);humanControl=own}"
 FITS = "[...document.querySelectorAll('#panel button,#table li')].filter(e=>e.offsetParent&&!e.closest('#tracks')).every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)"
 PADS_FIT = "(()=>{const b=['steer','brake','gas'].map(i=>$(i).getBoundingClientRect());return b[0].left>=0&&b[0].width>=100&&b[0].right<b[1].left&&b[1].right<b[2].left&&b[2].right<=innerWidth&&b.every(x=>x.bottom<=innerHeight)})()"
 RIVALS = """()=>LEVELS.map((_,l)=>{level=l;let sum=0,n=0,crashes=0,out=0;for(let rep=0;rep<1;rep++)for(let t=0;t<TRACKS.length;t++){loadTrack(t);track.cars=track.cars.filter(c=>c!==track.me);state='race';const was=new Set();for(let i=0;i<120*200&&track.cars.some(c=>!c.done);i++){tick(STEP);for(const c of track.cars){if(c.wreck&&!was.has(c)){crashes++;was.add(c)}if(!c.wreck)was.delete(c)}}for(const c of track.cars){if(c.done){sum+=c.done;n++}else out++}}return {t:+(sum/n).toFixed(1),crashes,out}})"""
@@ -135,6 +135,25 @@ def test_cones(page):
     check('se suelta tras recorrer un tramo', 0 < steps < 240 and page.evaluate('track.loose.length===1'), f'{1.2 + steps / 120:.1f} s en total')
     page.evaluate('input.gas=false;paused=false')
     page.evaluate('goHome()')
+
+
+REVERSE = """()=>{mode=0;goHome();startRace();count=0;paused=true;track.cars=[track.me];track.items=[];const m=track.me,n=track.pts.length,p=track.pts[n-6];
+  Object.assign(m,{idx:n-6,prog:n-6,x:p.x,y:p.y,ang:p.ang});clock=25;
+  const run=(gas,brake,s)=>{input.gas=gas;input.brake=brake;for(let i=0;i<s*120;i++)tick(STEP)};
+  run(true,false,1.3);const first=bestLap;run(false,true,4.5);const back=m.prog<n;run(true,false,2.5);clearInput();return {first,back,best:bestLap}}"""
+
+
+def test_records(page):
+    lap = page.evaluate(REVERSE)
+    check('volver a cruzar la meta marcha atrás no cuenta como vuelta', lap['back'] and lap['best'] == lap['first'], lap)
+    page.evaluate("Object.keys(localStorage).forEach(k=>localStorage.removeItem(k))")
+    page.evaluate("mode=1;cup=newCup();cup.up=UPGRADES.map(()=>4);startRace()")
+    ident = page.evaluate('trackId')
+    finish_race(page)
+    page.evaluate(f"cup=null;mode=0;store.set('track',{ident});goHome();startRace()")
+    finish_race(page)
+    check('el récord del coche mejorado no pisa el de carrera suelta', 'Es tu nuevo récord' in page.inner_text('#info'), page.inner_text('#info'))
+    page.evaluate("Object.keys(localStorage).forEach(k=>localStorage.removeItem(k));mode=0;goHome()")
 
 
 def test_tracks(page):
@@ -256,6 +275,7 @@ def main():
         test_keyboard(page)
         test_pads_fit(page)
         test_crash(page)
+        test_records(page)
         test_tracks(page)
         test_jumps(page)
         test_cones(page)

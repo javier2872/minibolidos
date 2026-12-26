@@ -179,7 +179,7 @@ function makeCar(who, slot) {
   const skill = [.9, .93, .97, .95][who];
   return {
     who, color: COLORS[who], human: false, x: p.x + p.nx * off, y: p.y + p.ny * off, ang: p.ang, vx: 0, vy: 0,
-    idx: n - back, prog: -back, dist: 0, spin: 0, boost: 0, safe: 0, air: 0, cone: 0, top: -1, wreck: null, slip: 0, slipDir: 1,
+    idx: n - back, prog: -back, dist: 0, spin: 0, boost: 0, safe: 0, air: 0, cone: 0, laps: 0, wreck: null, slip: 0, slipDir: 1,
     lane: [-5, 24, -24, 10][who], done: 0, tune: makeTune(who === 0 && cup ? cup.up : NO_UPGRADES, who === 0 && cup ? 1 : skill * rivalPace())
   };
 }
@@ -284,12 +284,11 @@ function moveCar(car, dt) {
   rescue(car, dt);
   if (waiting(car)) { car.safe -= dt; return; }
   if (!car.human) slipUp(car, dt);
-  const before = car.prog;
   if (car.air > 0) fly(car, dt); else driveCar(car, car.human ? humanControl() : aiControl(car), dt);
   dragCone(car, dt);
   locate(car);
   if (!waiting(car) && car.air <= 0) { checkJumps(car, dt); touchItems(car); }
-  countLaps(car, before);
+  countLaps(car);
 }
 /* En el aire no hay control: el vuelo dura siempre lo mismo, así que llega más lejos quien va más rápido */
 function fly(car, dt) {
@@ -346,12 +345,12 @@ function moveItems(dt) {
     if (it.type === 'tornado') { const o = Math.sin(clock * 1.1 + it.p.x) * 80; it.x = it.p.x + it.p.nx * o; it.y = it.p.y + it.p.ny * o; }
   }
 }
-function countLaps(car, before) {
-  const n = track.pts.length;
-  if (car.done || Math.floor(car.prog / n) <= Math.floor(before / n) || car.prog < car.top) return;
-  car.top = car.prog;
-  if (car.human && car.prog >= n) { bestLap = Math.min(bestLap, clock - lapStart); lapStart = clock; beep(660, .12); }
-  if (car.prog >= LAPS * n && state === 'race') { car.done = clock; if (car.human) finish(); }
+/* Una vuelta solo cuenta al completarla entera: volver a cruzar la meta marcha atrás no suma */
+function countLaps(car) {
+  if (car.done || car.prog < (car.laps + 1) * track.pts.length) return;
+  car.laps++;
+  if (car.human) { bestLap = Math.min(bestLap, clock - lapStart); lapStart = clock; beep(660, .12); }
+  if (car.laps === LAPS && state === 'race') { car.done = clock; if (car.human) finish(); }
 }
 function tick(dt) {
   if (count > 0) {
@@ -536,7 +535,8 @@ function startRace() {
 function resume() { paused = false; openTrack(); }
 function openTrack() { $('menu').hidden = true; $('pads').hidden = $('hud').hidden = false; }
 function finish() {
-  const key = 'best' + trackId, old = Number(store.get(key)) || Infinity, pos = place();
+  const key = (cup ? 'cuplap' : 'lap') + trackId,   // el coche mejorado del campeonato tiene sus propios récords
+     old = Number(store.get(key)) || Infinity, pos = place();
   if (bestLap < old) store.set(key, bestLap);
   if (cup) award(pos);
   track.me.human = false; clearInput(); state = 'over';
