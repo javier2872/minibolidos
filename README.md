@@ -2,9 +2,9 @@
 
 Juego de carreras arcade para móvil, visto desde arriba, al estilo de los juegos de PC de los 90. Código, circuitos y gráficos propios.
 
-- Tres circuitos, tres rivales y tres niveles de dificultad
-- Carrera suelta o campeonato por puntos
-- Aceite, charcos, barro, tornados, turbos y un helicóptero que repone el coche tras un choque
+- 15 circuitos en seis paisajes, tres rivales y tres niveles de dificultad
+- Carrera suelta o campeonato de 9 circuitos al azar, con llaves para mejorar el coche en el taller
+- Saltos, conos, aceite, charcos, barro, tornados, turbos y un helicóptero que repone el coche tras un choque
 
 ## Instalar en el móvil
 

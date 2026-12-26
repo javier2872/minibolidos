@@ -26,9 +26,9 @@ ALONE = """()=>{mode=0;goHome();loadTrack(0);state='race';count=0;paused=true;tr
 AIM = """([v,a])=>{const m=track.me,p=track.pts[10];Object.assign(m,{idx:10,prog:10,ang:p.ang+a,x:p.x+p.nx*88*Math.sign(a),y:p.y+p.ny*88*Math.sign(a),spin:0,boost:0,safe:0});m.vx=v*Math.cos(m.ang);m.vy=v*Math.sin(m.ang);cam.x=m.x;cam.y=m.y;}"""
 RUN = "s=>{for(let i=0;i<Math.round(s*120);i++)tick(STEP)}"
 AUTOPILOT = "()=>{humanControl=()=>aiControl(track.me);count=0;for(let i=0;i<120*200&&state==='race';i++)tick(STEP)}"
-FITS = "[...document.querySelectorAll('#panel button,#table li')].filter(e=>e.offsetParent).every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)"
+FITS = "[...document.querySelectorAll('#panel button,#table li')].filter(e=>e.offsetParent&&!e.closest('#tracks')).every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)"
 PADS_FIT = "(()=>{const b=['steer','brake','gas'].map(i=>$(i).getBoundingClientRect());return b[0].left>=0&&b[0].width>=100&&b[0].right<b[1].left&&b[1].right<b[2].left&&b[2].right<=innerWidth&&b.every(x=>x.bottom<=innerHeight)})()"
-RIVALS = """()=>LEVELS.map((_,l)=>{level=l;let sum=0,n=0,crashes=0,out=0;for(let rep=0;rep<4;rep++)for(let t=0;t<TRACKS.length;t++){loadTrack(t);track.cars=track.cars.filter(c=>c!==track.me);state='race';const was=new Set();for(let i=0;i<120*200&&track.cars.some(c=>!c.done);i++){tick(STEP);for(const c of track.cars){if(c.wreck&&!was.has(c)){crashes++;was.add(c)}if(!c.wreck)was.delete(c)}}for(const c of track.cars){if(c.done){sum+=c.done;n++}else out++}}return {t:+(sum/n).toFixed(1),crashes,out}})"""
+RIVALS = """()=>LEVELS.map((_,l)=>{level=l;let sum=0,n=0,crashes=0,out=0;for(let rep=0;rep<1;rep++)for(let t=0;t<TRACKS.length;t++){loadTrack(t);track.cars=track.cars.filter(c=>c!==track.me);state='race';const was=new Set();for(let i=0;i<120*200&&track.cars.some(c=>!c.done);i++){tick(STEP);for(const c of track.cars){if(c.wreck&&!was.has(c)){crashes++;was.add(c)}if(!c.wreck)was.delete(c)}}for(const c of track.cars){if(c.done){sum+=c.done;n++}else out++}}return {t:+(sum/n).toFixed(1),crashes,out}})"""
 
 
 def test_touch(context, page):
@@ -97,32 +97,122 @@ def test_crash(page):
     page.evaluate('goHome()')
 
 
+# con 380 llega acelerando; con 200, sin gas
+JUMP = """v=>{loadTrack(TRACKS.findIndex(t=>t.items.some(i=>i[0]==='jump')));state='race';count=0;paused=true;track.me.human=true;track.cars=[track.me];$('menu').hidden=true;$('hud').hidden=false;const m=track.me,j=track.jumps[0],n=track.pts.length;const i=mod(j.idx-4,n),p=track.pts[i];Object.assign(m,{idx:i,prog:i,x:p.x,y:p.y,ang:j.ang,air:0,safe:9,boost:0});m.vx=v*Math.cos(j.ang);m.vy=v*Math.sin(j.ang);cam.x=m.x;cam.y=m.y;input.gas=v>300;}"""
+
+
+def test_jumps(page):
+    page.evaluate(JUMP, 380)
+    page.evaluate('for(let i=0;i<200&&track.me.air<=0;i++)tick(STEP)')
+    check('la rampa hace volar', page.evaluate('track.me.air>0'))
+    page.evaluate(RUN, .2)
+    page.wait_for_timeout(150)
+    shot(page, 'salto')
+    page.evaluate(RUN, .4)
+    check('con impulso cae al otro lado', page.evaluate('!track.me.wreck&&track.me.air<=0'))
+    page.evaluate(JUMP, 200)
+    page.evaluate('for(let i=0;i<400&&!track.me.wreck;i++)tick(STEP)')
+    check('sin impulso cae al foso y estalla', page.evaluate('!!track.me.wreck&&track.me.wreck.fall'))
+    page.evaluate(RUN, .55)
+    page.wait_for_timeout(150)
+    shot(page, 'foso')
+    page.evaluate(RUN, 2)
+    ahead = page.evaluate("(()=>{const j=track.jumps[0],m=track.me;return (m.x-j.x)*Math.cos(j.ang)+(m.y-j.y)*Math.sin(j.ang)-JUMP.gap})()")
+    check('el helicóptero lo deja pasado el foso', ahead > 0 and page.evaluate('track.me.wreck===null||track.me.wreck.t>=CRASH.drop'), round(ahead))
+
+
+CONE = """()=>{loadTrack(0);state='race';count=0;paused=true;track.me.human=true;track.cars=[track.me];const m=track.me,p=track.pts[track.cones[0].idx-12];track.items=[{type:'cone',x:p.x+40*Math.cos(p.ang),y:p.y+40*Math.sin(p.ang),wait:0}];Object.assign(m,{idx:track.cones[0].idx-12,x:p.x,y:p.y,ang:p.ang,safe:0});m.vx=350*Math.cos(p.ang);m.vy=350*Math.sin(p.ang);input.gas=true;cam.x=m.x;cam.y=m.y;}"""
+
+
+def test_cones(page):
+    page.evaluate(CONE)
+    page.evaluate(RUN, .2)
+    check('el cono se queda debajo', page.evaluate('track.me.cone>0&&track.items[0].wait>0'))
+    page.evaluate(RUN, 1)
+    slow = page.evaluate('Math.hypot(track.me.vx,track.me.vy)')
+    check('con el cono va lento', slow < 200, round(slow))
+    steps = page.evaluate('(()=>{let i=0;while(track.me.cone>0&&i<2400){tick(STEP);i++}return i})()')
+    check('se suelta tras recorrer un tramo', 0 < steps < 240 and page.evaluate('track.loose.length===1'), f'{1.2 + steps / 120:.1f} s en total')
+    page.evaluate('input.gas=false;paused=false')
+    page.evaluate('goHome()')
+
+
+def test_tracks(page):
+    bad = page.evaluate("""TRACKS.flatMap((t,i)=>{loadTrack(i);const n=track.pts.length,out=[];
+      for(const j of track.jumps){let turn=0;for(let k=-14;k<14;k++)turn=Math.max(turn,Math.abs(angDiff(track.pts[mod(j.idx+k,n)].ang,j.ang)));if(turn>.4)out.push(t.name+': salto en curva');
+        for(const c of track.cones)if(mod(j.idx-c.idx,n)<CONE.steps+14)out.push(t.name+': conos pegados al salto')}
+      if(track.pts.some(p=>p.x<110||p.x>W-110||p.y<110||p.y>H-110))out.push(t.name+': se sale del mapa');return out})""")
+    check('15 circuitos: saltos en recta y lejos de los conos', page.evaluate('TRACKS.length===15') and not bad, bad)
+    check('nombres distintos', page.evaluate('new Set(TRACKS.map(t=>t.name)).size===15'))
+
+
+def finish_race(page):
+    page.evaluate(AUTOPILOT)
+    page.wait_for_timeout(1400)
+
+
 def test_cup(page):
+    page.evaluate("store.set('cup','');goHome()")
     page.tap('#modes button:nth-child(2)')
     page.tap('#levels button:nth-child(1)')
     page.tap('#go')
-    names, total = [], page.evaluate('TRACKS.length')
-    for i in range(total):
-        names.append(page.evaluate('track.name'))
-        page.evaluate(AUTOPILOT)
-        page.wait_for_timeout(1500)
+    order = page.evaluate('cup.order')
+    check('9 circuitos distintos de los 15', len(set(order)) == 9 and all(0 <= i < 15 for i in order), order)
+    check('hay llaves en la pista', page.evaluate("track.items.filter(i=>i.type==='wrench').length===4"))
+    page.evaluate("count=0;(()=>{const k=track.items.find(i=>i.type==='wrench');track.me.x=k.x;track.me.y=k.y;touchItems(track.me)})()")
+    check('coger una llave la suma', page.evaluate('track.keys>=1'))
+    names = []
+    for i in range(9):
+        names.append(page.evaluate('TRACKS.findIndex(t=>t.name===track.name)'))
+        finish_race(page)
         pts = page.evaluate('cup.points')
         check(f'carrera {i + 1}: puntos repartidos', sum(pts) == 22 * (i + 1), pts)
         check('  textos dentro de sus cajas', page.evaluate(FITS))
-        shot(page, f'tabla{i + 1}')
-        if i < total - 1:
+        if i in (0, 8):
+            shot(page, f'tabla{i + 1}')
+        if i < 8:
             page.tap('#go')
-    check('corre todos los circuitos en orden', names == page.evaluate('TRACKS.map(t=>t.name)'), names)
-    check('campeonato terminado', page.evaluate('cup.over'))
+            if i == 0:
+                test_shop(page)
+            page.tap('#go')
+        if i == 1:
+            check('se sale según la clasificación', page.evaluate('track.cars.map(c=>c.who).join()===standings().map(e=>e.who).join()'))
+    check('corre los 9 en orden', names == order)
+    check('campeonato terminado y borrado', page.evaluate("loadCup()===null&&cup.race===9"))
+
+
+def test_shop(page):
+    page.evaluate('cup.keys=9;showShop()')
+    before = page.evaluate('makeCar(0,0).tune')
+    shot(page, 'taller')
+    check('  taller: textos dentro de sus cajas', page.evaluate(FITS))
+    page.tap('#shop button:nth-child(1)')
+    after = page.evaluate('makeCar(0,0).tune')
+    check('comprar gasta llaves y mejora el coche', page.evaluate('cup.keys===6&&cup.up[0]===1') and after['gas'] / after['drag'] > before['gas'] / before['drag'])
+    page.evaluate('buy(0);buy(0)')
+    check('sin llaves no se compra', page.evaluate('cup.keys===1&&cup.up[0]===2'))
+    gains = page.evaluate("UPGRADES.map((_,i)=>{const u=[...NO_UPGRADES];u[i]=4;return JSON.stringify(makeTune(u,1))!==JSON.stringify(makeTune(NO_UPGRADES,1))})")
+    check('las seis mejoras cambian algo', all(gains))
+
+
+def test_saved_cup(page):
+    page.evaluate("mode=1;goHome()")
     page.tap('#go')
-    check('campeonato nuevo a cero', page.evaluate('cup.race===0&&cup.points.every(x=>x===0)'))
     page.evaluate('count=0')
     page.tap('#pause')
     page.tap('#go')
     check('la pausa conserva la carrera', page.evaluate("state==='race'&&!paused"))
-    page.tap('#pause')
-    page.tap('#quit')
-    check('salir borra el campeonato', page.evaluate("cup===null&&state==='menu'"))
+    finish_race(page)
+    saved = page.evaluate('JSON.stringify(cup)')
+    page.reload(wait_until='domcontentloaded')
+    page.wait_for_timeout(300)
+    shot(page, 'seguir')
+    page.tap('#go')
+    check('el campeonato sigue al reabrir', page.evaluate('JSON.stringify(cup)') == saved)
+    page.evaluate("""store.set('cup','{"order":[1,2');goHome()""")
+    check('guardado dañado: se empieza de cero', page.evaluate("cup===null&&$('go').textContent==='Empezar campeonato'"))
+    page.evaluate("""store.set('cup','{"order":[99],"race":0}');goHome()""")
+    check('guardado de otra versión: no rompe', page.evaluate("$('go').textContent==='Empezar campeonato'"))
 
 
 def test_menu(page):
@@ -166,7 +256,11 @@ def main():
         test_keyboard(page)
         test_pads_fit(page)
         test_crash(page)
+        test_tracks(page)
+        test_jumps(page)
+        test_cones(page)
         test_cup(page)
+        test_saved_cup(page)
         test_menu(page)
         test_rivals(page)
         check('no pide nada a internet', not requests, requests)

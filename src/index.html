@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Minibólidos</title>
-<meta name="claude:search" content="Juego de carreras arcade visto desde arriba, para móvil, con coches diminutos, dos flechas táctiles para girar y botones de gas y freno. Tres circuitos (pradera, desierto y nieve), carrera suelta o campeonato por puntos, tres niveles de dificultad, tres rivales, un helicóptero que repone el coche tras un choque, manchas de aceite, charcos, barro, tornados y turbos. Estilo de los juegos de carreras cenitales de PC de los años 90.">
+<meta name="claude:search" content="Juego de carreras arcade visto desde arriba, para móvil, con coches diminutos, dos flechas táctiles para girar y botones de gas y freno. Quince circuitos (pradera, desierto, nieve, playa, otoño y volcán) con saltos, conos y charcos, carrera suelta o campeonato de nueve carreras con taller de mejoras, tres niveles de dificultad, tres rivales, un helicóptero que repone el coche tras un choque, manchas de aceite, charcos, barro, tornados y turbos. Estilo de los juegos de carreras cenitales de PC de los años 90.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <style>
@@ -19,12 +19,13 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 
 <style>
 #hud{position:fixed;top:calc(10px + var(--st));left:calc(10px + var(--sl));right:calc(10px + var(--sr));display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#keys{display:block;color:#7fdcff}
 #hud .box{background:var(--ink);color:#fff;padding:6px 12px;font-size:24px;font-variant-numeric:tabular-nums}
 #hud #pos{background:var(--red);font-size:34px;line-height:1;padding:7px 12px}
 #hud button{pointer-events:auto;margin-left:auto;background:var(--paper);min-width:48px;height:48px;padding:0 12px}
 #msg{position:fixed;top:24%;left:0;right:0;text-align:center;font-size:110px;line-height:1;color:var(--sun);text-shadow:5px 5px 0 var(--ink);pointer-events:none}
 </style>
-<div id="hud" hidden><div class="box" id="pos">1º</div><div class="box"><span id="lap"></span><br><span id="time"></span></div><button id="pause">Pausa</button></div>
+<div id="hud" hidden><div class="box" id="pos">1º</div><div class="box"><span id="lap"></span><br><span id="time"></span><span id="keys" hidden></span></div><button id="pause">Pausa</button></div>
 <div id="msg" aria-live="polite"></div>
 
 <style>
@@ -55,7 +56,8 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #panel{margin-top:auto;width:100%;max-width:560px;padding:18px 18px calc(22px + var(--sb));background:var(--paper)}
 h1{margin:0;font-weight:400;font-size:clamp(52px,15vw,76px);line-height:.85;color:var(--red)}
 #panel p{margin:8px 0 14px}
-#tracks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#tracks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(98px,29%);gap:8px;overflow-x:auto;margin:0 -18px;padding:4px 18px;scroll-snap-type:x proximity;scroll-padding:18px;touch-action:pan-x pan-y}
+#menu #tracks button{scroll-snap-align:start;touch-action:pan-x pan-y}
 #tracks button{padding:6px 4px 8px;background:var(--c);min-height:84px;line-height:1}
 #tracks button[aria-pressed=true]{outline:4px solid var(--ink)}
 #tracks svg{display:block;width:100%;height:62px;margin-bottom:4px}
@@ -63,6 +65,12 @@ h1{margin:0;font-weight:400;font-size:clamp(52px,15vw,76px);line-height:.85;colo
 .opts{display:flex;gap:8px;margin-top:8px}
 .opts button{flex:1;height:48px;background:#ecdca6;line-height:1}
 .opts button[aria-pressed=true].seg{background:var(--ink);color:#fff}
+#shop{display:grid;gap:5px}
+#shop button{display:grid;grid-template-columns:minmax(0,1fr) auto 78px;gap:10px;align-items:center;min-height:50px;padding:5px 10px;background:#ecdca6;text-align:left;line-height:1}
+#shop button:disabled{color:var(--ink);background:#f5ebc6;cursor:default}
+#shop small{display:block;font-size:17px;margin-top:2px}
+#shop em{display:flex;gap:3px}#shop u{width:9px;height:22px;background:#cdb878}#shop u.on{background:var(--red)}
+#shop b{font-weight:400;text-align:right}#shop button:not(:disabled) b{background:var(--ink);color:#fff;padding:6px 7px;text-align:center}
 #table{list-style:none;margin:0;padding:0}
 #table li{display:flex;align-items:center;gap:12px;padding:7px 10px;font-size:26px;line-height:1}
 #table li.me{background:var(--ink);color:#fff}
@@ -76,11 +84,14 @@ h1{margin:0;font-weight:400;font-size:clamp(52px,15vw,76px);line-height:.85;colo
   <p id="info">Tres vueltas contra tres rivales. Esquiva el aceite y los tornados, y pisa las estrellas para el turbo.</p>
   <div id="tracks"></div>
   <ol id="table"></ol>
+  <div id="shop"></div>
   <div class="opts" id="modes" role="group" aria-label="Modo"></div>
   <div class="opts" id="levels" role="group" aria-label="Dificultad"></div>
   <button id="go">Correr</button>
+  <div class="opts" id="restart"><button>Empezar uno nuevo</button></div>
   <div class="opts" id="leave"><button id="quit">Salir al menú</button></div>
   <div class="opts" id="prefs"><button id="swap">Flechas: izquierda</button><button id="sound" aria-pressed="true">Sonido: sí</button></div>
 </div></div>
 
+<script src="tracks.js"></script>
 <script src="game.js"></script></body></html>

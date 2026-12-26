@@ -12,7 +12,9 @@ const font = readFileSync(FONT).toString('base64');
 const face = `<style>@font-face{font-family:"Jersey 10";src:url(data:font/woff2;base64,${font}) format("woff2")}</style>`;
 let html = readFileSync('src/index.html', 'utf8');
 html = swap(html, /<link rel="stylesheet" href="https:\/\/fonts[^>]*>/, face);
-html = swap(html, /<script src="game\.js"><\/script>/, `<script>\n${readFileSync('src/game.js', 'utf8')}</script>`);
+for (const file of ['tracks.js', 'game.js']) {
+  html = swap(html, new RegExp(`<script src="${file}"></script>`), `<script>\n${readFileSync(`src/${file}`, 'utf8')}</script>`);
+}
 mkdirSync('www', { recursive: true });
 writeFileSync('www/index.html', html);
 console.log(`www/index.html: ${(html.length / 1024).toFixed(0)} KB`);

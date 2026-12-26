@@ -1,28 +1,33 @@
 'use strict';
+/* global TRACKS */
 const $ = id => document.getElementById(id);
 const W = 2200, H = 1500, HALF = 62, EDGE = 45, LAPS = 3, STEP = 1 / 120;
 const PHYS = { gas: 430, drag: 1.12, brake: 640, reverse: -90, steer: 2.9, grip: 7 };
 
-// Cada peligro o bonus: [tipo, fracción de vuelta, desplazamiento lateral]
-const TRACKS = [
-  { name: 'La Dehesa', ground: '#4f9a3a', dark: '#43872f', road: '#55515c', prop: 'tree',
-    pts: [[600,1290],[1200,1310],[1800,1260],[2010,1000],[1760,760],[1960,460],[1720,210],[1290,240],[1130,580],[800,680],[680,330],[370,210],[190,560],[330,880],[220,1160]],
-    items: [['oil',.17,-22],['star',.24,25],['water',.36,20],['tornado',.45,0],['star',.55,-20],['mud',.66,24],['oil',.78,20],['star',.88,0]] },
-  { name: 'Cañón Rojo', ground: '#d9793a', dark: '#c4652b', road: '#5e4a50', prop: 'cactus',
-    pts: [[500,230],[1000,200],[1550,240],[1980,330],[1960,680],[1520,690],[1180,860],[1500,1070],[1960,1100],[1850,1340],[1200,1310],[620,1320],[560,960],[240,740],[230,380]],
-    items: [['star',.13,-25],['oil',.22,20],['tornado',.33,0],['mud',.42,-20],['star',.5,20],['oil',.61,-24],['tornado',.7,0],['star',.8,0],['mud',.9,22]] },
-  { name: 'Puerto Blanco', ground: '#dfeaf2', dark: '#c6d8e6', road: '#5b6478', prop: 'pine',
-    pts: [[220,1000],[260,640],[230,320],[560,190],[800,470],[1120,700],[1340,370],[1760,200],[2000,500],[1760,820],[1970,1160],[1600,1330],[1180,1130],[740,1310],[340,1290]],
-    items: [['water',.14,15],['star',.22,-20],['water',.33,-22],['oil',.43,18],['star',.52,22],['tornado',.6,0],['water',.7,0],['oil',.8,-20],['star',.9,20]] }
-];
-const CRASH = { speed: 150, drop: 2.3, end: 3.6 };   // golpe mínimo, segundo en que suelta el coche y fin del vuelo
+const THEMES = {
+  dehesa: { ground: '#4f9a3a', dark: '#43872f', road: '#55515c', pit: '#2b6fb5', prop: 'tree' },
+  desierto: { ground: '#d9793a', dark: '#c4652b', road: '#5e4a50', pit: '#3a1a14', prop: 'cactus' },
+  nieve: { ground: '#dfeaf2', dark: '#c6d8e6', road: '#5b6478', pit: '#1d4f80', prop: 'pine' },
+  playa: { ground: '#f0d48f', dark: '#e0c074', road: '#6a6470', pit: '#1f9ec4', prop: 'palm' },
+  otono: { ground: '#b98f35', dark: '#a67d28', road: '#57505a', pit: '#2b2118', prop: 'maple' },
+  volcan: { ground: '#7a4038', dark: '#64312c', road: '#4a4650', pit: '#ff6a1a', prop: 'rock' }
+};
+const CRASH = { drop: 2.3, end: 3.6 };   // segundo en que el helicóptero suelta el coche y fin del vuelo
+const JUMP = { gap: 100, steps: 5, air: .42, ramp: 46 };   // ancho del foso (px y puntos de pista) y segundos de vuelo: hay que ir a gap / air = 238 px/s
+const CONE = { steps: 20, drag: 1.75, wait: 10 };          // largo de la fila, freno de llevar uno debajo y segundos hasta reponerlo
 const COLORS = ['#e3262e', '#2462d8', '#ffc917', '#8a35b8'];
 const NAMES = ['Tú', 'Azul', 'Amarillo', 'Morado'];
 const POINTS = [10, 6, 4, 2];
+const CUP_RACES = 9, KEYS_ON_TRACK = 4, KEYS_BONUS = [3, 2, 1, 0];
+const COSTS = [3, 5, 8, 12];                               // llaves para subir cada mejora a los niveles 1 a 4
+const UPGRADES = [
+  ['Motor', 'Más velocidad punta'], ['Transmisión', 'Acelera antes'], ['Neumáticos', 'Más agarre, también fuera'],
+  ['Dirección', 'Gira más rápido'], ['Chasis', 'Aguanta golpes y suelta antes los conos'], ['Turbo', 'Las estrellas duran más']
+];
 const MODES = ['Carrera suelta', 'Campeonato'];
 // pace: velocidad de los rivales; slips: despistes por segundo
 const LEVELS = [{ name: 'Fácil', pace: .86, slips: .06 }, { name: 'Normal', pace: 1, slips: .018 }, { name: 'Difícil', pace: 1.08, slips: .008 }];
-const RADIUS = { oil: 24, water: 34, mud: 36, star: 24, tornado: 26 };
+const RADIUS = { oil: 24, water: 34, mud: 36, star: 24, tornado: 26, cone: 19, wrench: 26 };
 
 /* ---------- Ajustes guardados ---------- */
 const store = {
@@ -54,6 +59,9 @@ function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483
 const PROPS = {
   tree(c) { blob(c, 4, 6, 24, '#0003'); blob(c, 0, 0, 23, '#2c6b25'); blob(c, -5, -6, 14, '#3f8a31'); blob(c, -8, -9, 6, '#6bb04a'); },
   pine(c) { blob(c, 4, 6, 22, '#0002'); star(c, 24, 13, 9, '#2f6658'); star(c, 16, 9, 9, '#4b8a78'); blob(c, 0, 0, 6, '#fff'); },
+  maple(c) { blob(c, 4, 6, 24, '#0003'); blob(c, 0, 0, 23, '#b8491c'); blob(c, -5, -6, 14, '#e07a22'); blob(c, -8, -9, 6, '#ffb84a'); },
+  palm(c) { blob(c, 5, 8, 20, '#0002'); star(c, 28, 7, 7, '#2f8f4e'); star(c, 17, 5, 7, '#6cc067'); blob(c, 0, 0, 5, '#7a4a2a'); },
+  rock(c, r) { blob(c, 4, 6, 21, '#0003'); star(c, 24, 17, 7, '#3a2226'); star(c, 14, 10, 6, r > .6 ? '#ff6a1a' : '#5a383c'); },
   cactus(c, r) {
     if (r > .5) { blob(c, 4, 6, 21, '#0003'); blob(c, 0, 0, 20, '#9d4a22'); blob(c, -4, -5, 13, '#c06a35'); return; }
     blob(c, 3, 5, 14, '#0003'); star(c, 17, 11, 8, '#2f7a4d'); star(c, 9, 5, 8, '#7fc07a');
@@ -76,6 +84,19 @@ function drawStartLine(c, p) {
   }
   c.restore();
 }
+/* Rampa y foso, dibujados sobre la pista */
+function drawJump(c, j, pit) {
+  const w = HALF + EDGE + 6, dark = '#1b1420';
+  c.save(); c.translate(j.x, j.y); c.rotate(j.ang);
+  c.fillStyle = dark; c.fillRect(-4, -w, JUMP.gap + 8, 2 * w);
+  c.fillStyle = pit; c.fillRect(8, -w, JUMP.gap - 12, 2 * w);
+  c.fillStyle = '#ffffff30'; for (let i = 0; i < 9; i++) c.fillRect(18 + (i * 37) % 62, -w + 8 + i * 24, 16, 4);
+  c.fillStyle = '#ffc917'; c.fillRect(-JUMP.ramp, -HALF, JUMP.ramp, 2 * HALF);
+  c.fillStyle = dark;
+  for (let y = -HALF; y < HALF; y += 31) { c.beginPath(); c.moveTo(-JUMP.ramp + 6, y + 3); c.lineTo(-12, y + 15.5); c.lineTo(-JUMP.ramp + 6, y + 28); c.lineTo(-JUMP.ramp + 18, y + 15.5); c.fill(); }
+  c.fillStyle = '#fff'; c.fillRect(-6, -HALF, 6, 2 * HALF); c.fillRect(JUMP.gap, -HALF, 8, 2 * HALF);
+  c.restore();
+}
 function drawScenery(c, t, pts) {
   const rand = rng(t.name.length * 991 + 7);
   for (let i = 0; i < 420; i++) {
@@ -84,9 +105,10 @@ function drawScenery(c, t, pts) {
     c.save(); c.translate(x, y); PROPS[t.prop](c, r); c.restore();
   }
 }
-function paintTrack(t, pts) {
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d'), rand = rng(77);
+const ground = document.createElement('canvas');   // uno solo para todos los circuitos: ocupa 13 MB
+ground.width = W; ground.height = H;
+function paintTrack(t, pts, jumps) {
+  const c = ground.getContext('2d'), rand = rng(77);
   c.fillStyle = t.ground; c.fillRect(0, 0, W, H);
   c.fillStyle = t.dark;
   for (let i = 0; i < 1500; i++) c.fillRect(rand() * W, rand() * H, 4 + rand() * 12, 4);
@@ -97,33 +119,90 @@ function paintTrack(t, pts) {
   strokeRoad(c, pts, 2 * HALF + 14, '#e3262e', [22, 22]);
   strokeRoad(c, pts, 2 * HALF, t.road);
   strokeRoad(c, pts, 3, '#ffffff88', [24, 30]);
+  jumps.forEach(j => drawJump(c, j, t.pit));
   drawStartLine(c, pts[0]); drawScenery(c, t, pts);
-  return cv;
+  return ground;
 }
 
 /* ---------- Estado ---------- */
 const input = { x: 0, gas: false, brake: false };
 const saved = (k, max, def) => { const v = store.get(k); return v === null ? def : Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)); };
-let trackId = saved('track', 2, 0), mode = saved('mode', 1, 0), level = saved('level', 2, 1), cup = null, track, state = 'menu', clock = 0, count = 0, lapStart = 0, bestLap = Infinity, paused = false;
+let trackId = saved('track', TRACKS.length - 1, 0), mode = saved('mode', 1, 0), level = saved('level', 2, 1), cup = null, track, state = 'menu', clock = 0, count = 0, lapStart = 0, bestLap = Infinity, paused = false;
 
-function makeItem([type, t, off]) {
-  const p = track.pts[Math.floor(t * track.pts.length)];
-  return { type, p, off, x: p.x + p.nx * off, y: p.y + p.ny * off, wait: 0 };
+const pointAt = t => Math.floor(t * track.pts.length);
+function itemAt(type, idx, off) {
+  const p = track.pts[mod(idx, track.pts.length)], x = p.x + p.nx * off, y = p.y + p.ny * off;
+  return { type, p, idx, x, y, wait: 0 };
 }
-function makeCar(i) {
-  const n = track.pts.length, back = 4 + Math.floor(i / 2) * 4, p = track.pts[n - back], off = i % 2 ? 26 : -26;
-  return { human: false, x: p.x + p.nx * off, y: p.y + p.ny * off, ang: p.ang, vx: 0, vy: 0, idx: n - back, prog: -back, dist: 0, spin: 0, boost: 0, safe: 0, lane: [10, -24, 24, -5][i], top: -1, wreck: null, slip: 0, slipDir: 1, skill: [.95, .97, .93, .9][i], done: 0 };
+/* Una fila de conos se cierra en diagonal, sigue recta y se vuelve a abrir */
+function coneRow(idx, side) {
+  const row = [], sides = side === 0 ? [-1, 1] : [side], narrow = side === 0 ? 38 : 8;
+  for (let k = 0; k < CONE.steps; k += 2) {
+    const off = Math.max(narrow, 54 - 16 * Math.min(k / 2, (CONE.steps - 2 - k) / 2));
+    for (const sd of sides) row.push(itemAt('cone', idx + k, sd * off));
+  }
+  return row;
+}
+function makeItems([type, t, value]) {
+  if (type === 'jump') return [];
+  return type === 'cones' ? coneRow(pointAt(t), value) : [itemAt(type, pointAt(t), value)];
+}
+function makeJump([, t]) {
+  const idx = pointAt(t), p = track.pts[idx];
+  return { idx, x: p.x, y: p.y, ang: p.ang };
+}
+/* Sitio libre para una llave: lejos de la salida, de los saltos y de los demás objetos */
+function moveKey(key) {
+  const n = track.pts.length;
+  for (let tries = 0; tries < 40; tries++) {
+    const spot = itemAt('wrench', 14 + Math.floor(Math.random() * (n - 30)), Math.random() * 84 - 42);
+    if (track.jumps.some(j => mod(spot.idx - j.idx + 6, n) < 6 + JUMP.steps + 8)) continue;
+    if (track.items.some(it => it !== key && Math.hypot(it.x - spot.x, it.y - spot.y) < 60)) continue;
+    Object.assign(key, { x: spot.x, y: spot.y }); return;
+  }
+}
+/* Lo que cambia el taller. up: niveles 0 a 4 de cada mejora, en el orden de UPGRADES */
+function makeTune([motor, gears, tyres, wheel, chassis, turbo], pace) {
+  const quick = 1 + .1 * gears;
+  return {
+    gas: PHYS.gas * pace * quick, drag: PHYS.drag * quick * (1 - .035 * motor),
+    grip: PHYS.grip * (1 + .15 * tyres), wet: 1 + .5 * tyres, grass: 2.4 * (1 - .12 * tyres),
+    steer: PHYS.steer * (1 + .05 * wheel), crash: 150 + 22 * chassis, cone: 300 * (1 - .15 * chassis),
+    spin: .9 * (1 - .12 * chassis), boost: 1.5 + .35 * turbo
+  };
+}
+const NO_UPGRADES = UPGRADES.map(() => 0);
+const rules = () => LEVELS[cup ? cup.level : level];
+const rivalPace = () => rules().pace * (cup ? .95 + .019 * cup.race : 1);   // en el campeonato los rivales también mejoran
+function makeCar(who, slot) {
+  const n = track.pts.length, back = 4 + Math.floor(slot / 2) * 4, p = track.pts[n - back], off = slot % 2 ? 26 : -26;
+  const skill = [.9, .93, .97, .95][who];
+  return {
+    who, color: COLORS[who], human: false, x: p.x + p.nx * off, y: p.y + p.ny * off, ang: p.ang, vx: 0, vy: 0,
+    idx: n - back, prog: -back, dist: 0, spin: 0, boost: 0, safe: 0, air: 0, cone: 0, top: -1, wreck: null, slip: 0, slipDir: 1,
+    lane: [-5, 24, -24, 10][who], done: 0, tune: makeTune(who === 0 && cup ? cup.up : NO_UPGRADES, who === 0 && cup ? 1 : skill * rivalPace())
+  };
 }
 function loadTrack(id) {
-  trackId = id; const t = TRACKS[id], pts = sampleTrack(t.pts);
-  track = { ...t, pts, img: paintTrack(t, pts) };
-  track.items = t.items.map(makeItem);
-  document.body.style.background = t.ground;
+  trackId = id;
+  const theme = THEMES[TRACKS[id].theme];
+  track = { ...TRACKS[id], ...theme, pts: sampleTrack(TRACKS[id].pts), cones: [], loose: [] };
+  const list = TRACKS[id].items;
+  track.jumps = list.filter(i => i[0] === 'jump').map(makeJump);
+  track.cones = list.filter(i => i[0] === 'cones').map(([, t, side]) => ({ idx: pointAt(t), side }));
+  track.items = list.flatMap(makeItems);
+  for (let i = 0; cup && i < KEYS_ON_TRACK; i++) { const key = itemAt('wrench', 0, 0); moveKey(key); track.items.push(key); }
+  track.img = paintTrack(track, track.pts, track.jumps);
+  document.body.style.background = track.ground;
   resetRace();
 }
 function resetRace() {
-  track.cars = [3, 2, 1, 0].map((c, slot) => ({ ...makeCar(slot), who: c, color: COLORS[c] }));
-  track.me = track.cars[3];
+  // en el campeonato se sale según la clasificación; si no, tú el último
+  const grid = cup && cup.race > 0 ? standings().map(e => e.who) : [3, 2, 1, 0];
+  track.cars = grid.map(makeCar);
+  track.me = track.cars.find(c => c.who === 0);
+  track.keys = 0; track.loose = [];
+  for (const it of track.items) it.wait = 0;
   clock = 0; lapStart = 0; bestLap = Infinity;
 }
 
@@ -133,32 +212,37 @@ function humanControl() {
 }
 function slipUp(car, dt) {
   car.slip -= dt;
-  if (car.slip <= 0 && clock > 4 && Math.random() < LEVELS[level].slips * dt) { car.slip = .75; car.slipDir = Math.random() < .5 ? -1 : 1; }
+  if (car.slip <= 0 && clock > 4 && Math.random() < rules().slips * dt) { car.slip = .75; car.slipDir = Math.random() < .5 ? -1 : 1; }
+}
+/* Los rivales se apartan al lado libre cuando hay conos */
+function laneOf(car) {
+  const row = track.cones.find(c => mod(c.idx + CONE.steps - car.idx, track.pts.length) < CONE.steps + 9);
+  return row ? -row.side * 32 : car.lane;
 }
 function aiControl(car) {
   if (car.slip > 0) return { steer: car.slipDir * .55, gas: true, brake: false };
-  const n = track.pts.length, a = track.pts[(car.idx + 7) % n], far = track.pts[(car.idx + 13) % n];
-  const want = Math.atan2(a.y + a.ny * car.lane - car.y, a.x + a.nx * car.lane - car.x), d = angDiff(want, car.ang);
+  const lane = laneOf(car), n = track.pts.length, a = track.pts[(car.idx + 7) % n], far = track.pts[(car.idx + 13) % n];
+  const want = Math.atan2(a.y + a.ny * lane - car.y, a.x + a.nx * lane - car.x), d = angDiff(want, car.ang);
   const bend = Math.abs(angDiff(far.ang, car.ang)), speed = Math.hypot(car.vx, car.vy);
   return { steer: Math.max(-1, Math.min(1, d * 4)), gas: bend < .75 || speed < 230, brake: bend > 1.15 && speed > 280 };
 }
 function surface(car) {
-  let drag = car.dist > HALF ? 2.4 : 0, grip = PHYS.grip;
+  let drag = (car.dist > HALF ? car.tune.grass : 0) + (car.cone > 0 ? CONE.drag : 0), grip = car.tune.grip;
   for (const it of track.items) {
     if (it.type !== 'water' && it.type !== 'mud' || Math.hypot(it.x - car.x, it.y - car.y) > RADIUS[it.type]) continue;
-    if (it.type === 'water') { grip = 1; drag += .3; } else drag += 2;
+    if (it.type === 'water') { grip = car.tune.wet; drag += .3; } else drag += 2;
   }
   return { drag, grip };
 }
 function driveCar(car, ctl, dt) {
   const s = surface(car), c = Math.cos(car.ang), n = Math.sin(car.ang), free = car.spin <= 0;
   let f = car.vx * c + car.vy * n, l = -car.vx * n + car.vy * c;
-  const push = PHYS.gas * (car.human ? 1 : car.skill * LEVELS[level].pace) * (car.boost > 0 ? 1.55 : 1);
+  const push = car.tune.gas * (car.boost > 0 ? 1.55 : 1);
   if (free && ctl.gas) f += push * dt;
   if (free && ctl.brake) f = Math.max(Math.min(f, PHYS.reverse), f - PHYS.brake * dt);
-  f -= f * (PHYS.drag + s.drag + (free ? 0 : 1.2)) * dt;
+  f -= f * (car.tune.drag + s.drag + (free ? 0 : 1.2)) * dt;
   l *= Math.exp(-s.grip * dt);
-  if (free) car.ang += ctl.steer * PHYS.steer * Math.min(1, Math.abs(f) / 120) * Math.sign(f) * dt;
+  if (free) car.ang += ctl.steer * car.tune.steer * Math.min(1, Math.abs(f) / 120) * Math.sign(f) * dt;
   car.vx = f * c - l * n; car.vy = f * n + l * c;
   car.x += car.vx * dt; car.y += car.vy * dt;
   car.spin -= dt; car.boost -= dt; car.safe -= dt;
@@ -173,15 +257,21 @@ function locate(car) {
   const p = track.pts[car.idx], max = HALF + EDGE - 12;
   if (best <= max) return;
   const ux = (car.x - p.x) / best, uy = (car.y - p.y) / best, out = car.vx * ux + car.vy * uy;
-  if (out > CRASH.speed) { crash(car, p); return; }
+  if (out > car.tune.crash) { crash(car, false); return; }
   car.x = p.x + ux * max; car.y = p.y + uy * max;
   if (out > 0) { car.vx -= 1.4 * out * ux; car.vy -= 1.4 * out * uy; }
 }
-/* Choque fuerte: explosión y un helicóptero trae un coche nuevo al centro de la pista */
+/* Choque fuerte o caída al foso: el helicóptero trae un coche nuevo, siempre pasado el foso si está cerca */
 const waiting = car => car.wreck !== null && car.wreck.t < CRASH.drop;
-function crash(car, p) {
-  car.wreck = { t: 0, x: car.x, y: car.y };
-  Object.assign(car, { x: p.x, y: p.y, ang: p.ang, vx: 0, vy: 0, spin: 0, boost: 0, dist: 0, safe: CRASH.drop + 1.5 });
+function stepsPastJump(car) {
+  const past = JUMP.steps + 3, n = track.pts.length;
+  const steps = track.jumps.map(j => mod(j.idx + past - car.idx, n)).find(k => k <= past + 10);
+  return steps || 0;
+}
+function crash(car, fall) {
+  const steps = stepsPastJump(car), idx = mod(car.idx + steps, track.pts.length), p = track.pts[idx];
+  car.wreck = { t: 0, x: car.x, y: car.y, ang: car.ang, fall };
+  Object.assign(car, { idx, prog: car.prog + steps, x: p.x, y: p.y, ang: p.ang, vx: 0, vy: 0, spin: 0, boost: 0, air: 0, cone: 0, dist: 0, safe: CRASH.drop + 1.5 });
   if (car.human) beep(70, .6);
 }
 function rescue(car, dt) {
@@ -195,19 +285,51 @@ function moveCar(car, dt) {
   if (waiting(car)) { car.safe -= dt; return; }
   if (!car.human) slipUp(car, dt);
   const before = car.prog;
-  driveCar(car, car.human ? humanControl() : aiControl(car), dt);
-  locate(car); countLaps(car, before);
-  if (!waiting(car)) touchItems(car);
+  if (car.air > 0) fly(car, dt); else driveCar(car, car.human ? humanControl() : aiControl(car), dt);
+  dragCone(car, dt);
+  locate(car);
+  if (!waiting(car) && car.air <= 0) { checkJumps(car, dt); touchItems(car); }
+  countLaps(car, before);
 }
+/* En el aire no hay control: el vuelo dura siempre lo mismo, así que llega más lejos quien va más rápido */
+function fly(car, dt) {
+  car.x += car.vx * dt; car.y += car.vy * dt;
+  car.air -= dt; car.safe -= dt;
+  if (car.air <= 0 && car.human) beep(110, .1);
+}
+function checkJumps(car, dt) {
+  for (const j of track.jumps) {
+    const c = Math.cos(j.ang), n = Math.sin(j.ang), dx = car.x - j.x, dy = car.y - j.y;
+    const along = dx * c + dy * n, side = Math.abs(dy * c - dx * n), speed = car.vx * c + car.vy * n;
+    if (along < 0 || along > JUMP.gap || side > HALF + EDGE) continue;
+    if (speed > 0 && along <= speed * dt + 1) { car.air = JUMP.air; if (car.human) beep(330, .2); } else crash(car, true);
+    return;
+  }
+}
+/* Un cono debajo frena hasta recorrer cierta distancia; entonces se suelta */
+function dragCone(car, dt) {
+  if (car.cone <= 0) return;
+  car.cone -= Math.hypot(car.vx, car.vy) * dt;
+  if (car.cone <= 0) track.loose.push({ x: car.x - 24 * Math.cos(car.ang), y: car.y - 24 * Math.sin(car.ang), ang: car.ang, t: 3 });
+}
+function spinOut(car) {
+  if (car.safe > 0) return;
+  car.spin = car.tune.spin; car.safe = car.tune.spin + 1.5;
+  if (car.human) beep(160, .4);
+}
+const TOUCH = {
+  oil: spinOut, tornado: spinOut,
+  star(car, it) { car.boost = car.tune.boost; it.wait = 5; if (car.human) beep(880, .15); },
+  cone(car, it) { it.wait = CONE.wait; if (car.cone <= 0) { car.cone = car.tune.cone; if (car.human) beep(200, .25); } },
+  wrench(car, it) { if (!car.human) return; track.keys++; it.wait = 4; moveKey(it); beep(990, .12); }
+};
 function touchItems(car) {
   for (const it of track.items) {
-    if (it.wait > 0 || Math.hypot(it.x - car.x, it.y - car.y) > RADIUS[it.type]) continue;
-    if (it.type === 'star') { car.boost = 1.5; it.wait = 5; if (car.human) beep(880, .15); }
-    else if ((it.type === 'oil' || it.type === 'tornado') && car.safe <= 0) { car.spin = .9; car.safe = 2.4; if (car.human) beep(160, .4); }
+    if (TOUCH[it.type] && it.wait <= 0 && Math.hypot(it.x - car.x, it.y - car.y) <= RADIUS[it.type]) TOUCH[it.type](car, it);
   }
 }
 function bumpCars() {
-  const cs = track.cars.filter(c => !waiting(c));
+  const cs = track.cars.filter(c => !waiting(c) && c.air <= 0);
   for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
     const a = cs[i], b = cs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
     if (d >= 30) continue;
@@ -217,6 +339,8 @@ function bumpCars() {
   }
 }
 function moveItems(dt) {
+  for (const l of track.loose) l.t -= dt;
+  track.loose = track.loose.filter(l => l.t > 0);
   for (const it of track.items) {
     it.wait -= dt;
     if (it.type === 'tornado') { const o = Math.sin(clock * 1.1 + it.p.x) * 80; it.x = it.p.x + it.p.nx * o; it.y = it.p.y + it.p.ny * o; }
@@ -255,17 +379,25 @@ function resize() {
 }
 const carShape = [[-21,-12,42,24,5,null],[-19,-15,10,5,1,'#1b1420'],[9,-15,10,5,1,'#1b1420'],[-19,10,10,5,1,'#1b1420'],[9,10,10,5,1,'#1b1420'],[-21,-3,42,6,0,'#ffffffcc'],[-10,-8,18,16,4,'#1b1420'],[2,-7,5,14,2,'#9fdcf5'],[-23,-13,5,26,1,'#1b1420'],[17,-9,4,5,1,'#fff6d8'],[17,4,4,5,1,'#fff6d8']];
 function drawCar(car) {
+  const high = car.air > 0 ? Math.sin(Math.PI * (1 - car.air / JUMP.air)) : 0;
   g.save(); g.translate(car.x, car.y);
-  const a = car.ang + (car.spin > 0 ? (1 - car.spin / .9) * 4 * Math.PI : 0);
-  g.save(); g.translate(4, 6); g.rotate(a); g.fillStyle = '#0004'; g.fillRect(-21, -13, 42, 26); g.restore();
-  g.rotate(a);
+  const a = car.ang + (car.spin > 0 ? (1 - car.spin / car.tune.spin) * 4 * Math.PI : 0);
+  g.save(); g.translate(4 + 22 * high, 6 + 30 * high); g.rotate(a); g.fillStyle = '#0004'; g.fillRect(-21, -13, 42, 26); g.restore();
+  g.rotate(a); g.scale(1 + .4 * high, 1 + .4 * high);
+  if (car.cone > 0) { g.save(); g.translate(24, 0); drawCone(1); g.restore(); }
   if (car.boost > 0) { g.fillStyle = '#ffc917'; g.beginPath(); g.moveTo(-22, -8); g.lineTo(-36 - Math.random() * 14, 0); g.lineTo(-22, 8); g.fill(); }
   for (const [x, y, w, h, r, col] of carShape) { g.fillStyle = col || car.color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
   g.restore();
 }
-function drawBlast(w) {
-  if (w.t > .9) return;
-  const k = w.t / .9; g.save(); g.translate(w.x, w.y); g.rotate(k); g.globalAlpha = 1 - k * k;
+function drawFall(car) {
+  const w = car.wreck, k = 1 - w.t / .5; if (k <= 0) return;
+  g.save(); g.translate(w.x, w.y); g.scale(k, k); drawCar({ ...car, x: 0, y: 0, ang: w.ang + w.t * 5 }); g.restore();
+}
+function drawBlast(car) {
+  const w = car.wreck, t = w.fall ? w.t - .4 : w.t;
+  if (w.fall) drawFall(car);
+  if (t < 0 || t > .9) return;
+  const k = t / .9; g.save(); g.translate(w.x, w.y); g.rotate(k); g.globalAlpha = 1 - k * k;
   star(g, 30 + 60 * k, 16 + 32 * k, 9, '#e3262e'); star(g, 22 + 40 * k, 12 + 20 * k, 9, '#ffc917'); blob(g, 0, 0, 14 + 12 * k, '#fff6d8');
   g.restore();
 }
@@ -292,7 +424,18 @@ function drawHeli(car) {
   for (let i = 0; i < 2; i++) { g.fillRect(-62, -3.5, 124, 7); g.rotate(Math.PI / 2); }
   blob(g, 0, 0, 7, '#1b1420'); g.restore();
 }
+function drawCone(alpha) {
+  g.globalAlpha = alpha; g.fillStyle = '#1b1420'; g.fillRect(-12, -12, 24, 24); g.fillStyle = '#ff7a1a'; g.fillRect(-10, -10, 20, 20);
+  blob(g, 0, 0, 8.5, '#fff'); blob(g, 0, 0, 5.5, '#ff7a1a'); blob(g, 0, 0, 2.2, '#1b1420'); g.globalAlpha = 1;
+}
 const ITEM_ART = {
+  cone() { g.fillStyle = '#0003'; g.fillRect(-8, -6, 24, 24); drawCone(1); },
+  wrench() {
+    const s = 1.1 + Math.sin(performance.now() / 180) * .1; g.scale(s, s);
+    blob(g, 0, 0, 23, '#1b1420'); blob(g, 0, 0, 19, '#35c5f0'); g.rotate(-.8);
+    g.fillStyle = '#fff'; g.fillRect(-10, -3.5, 20, 7);
+    for (const e of [-1, 1]) { blob(g, 11 * e, 0, 7, '#fff'); g.fillStyle = '#35c5f0'; g.fillRect(e > 0 ? 11 : -19, -2.6, 8, 5.2); }
+  },
   oil() { puddle('#17131d', 24); blob(g, -7, -6, 5, '#6c4a9c'); blob(g, 3, 2, 4, '#3c7f9b'); },
   water() { puddle('#3d8fd6', 34); blob(g, -9, -8, 7, '#a9dcff'); },
   mud() { puddle('#6b4423', 36); blob(g, 8, 6, 8, '#855a32'); blob(g, -10, -4, 5, '#855a32'); },
@@ -318,10 +461,11 @@ function render() {
   g.setTransform(dpr * v.zoom, 0, 0, dpr * v.zoom, dpr * v.x, dpr * v.y);
   g.drawImage(track.img, 0, 0);
   track.items.filter(i => i.type !== 'tornado').forEach(drawItem);
-  track.cars.filter(c => !waiting(c)).forEach(drawCar);
+  for (const l of track.loose) { g.save(); g.translate(l.x, l.y); g.rotate(l.ang + l.t); drawCone(Math.min(1, l.t)); g.restore(); }
+  track.cars.filter(c => !waiting(c)).sort((a, b) => a.air - b.air).forEach(drawCar);
   track.items.filter(i => i.type === 'tornado').forEach(drawItem);
   const wrecked = track.cars.filter(c => c.wreck);
-  wrecked.forEach(c => drawBlast(c.wreck)); wrecked.forEach(drawHeli);
+  wrecked.forEach(drawBlast); wrecked.forEach(drawHeli);
   if (state !== 'menu') { drawMap(); drawHud(); }
 }
 function drawMap() {
@@ -337,6 +481,8 @@ function drawHud() {
   setText('pos', place() + 'º');
   setText('lap', `Vuelta ${Math.max(1, Math.min(LAPS, Math.floor(track.me.prog / n) + 1))}/${LAPS}`);
   setText('time', fmt(track.me.done || clock));
+  $('keys').hidden = !cup;
+  if (cup) setText('keys', `Llaves ${cup.keys + track.keys}`);
   setText('msg', count > 0 ? String(Math.ceil(count)) : clock < .8 && state === 'race' ? '¡Ya!' : '');
 }
 
@@ -363,76 +509,99 @@ function engineSound() {
 }
 
 /* ---------- Menú y bucle ---------- */
-/* kind: 'home' (inicio), 'pause' o 'result' */
-function showMenu(kind, title, info, go) {
-  const free = cup === null || cup.over;
-  $('title').textContent = title; $('info').textContent = info; $('go').textContent = go;
-  $('tracks').hidden = mode === 1;
-  $('modes').hidden = $('levels').hidden = kind === 'pause' || !free;
-  $('prefs').hidden = kind === 'result' && mode === 1;
-  $('leave').hidden = kind === 'home' || (kind === 'result' && mode === 0);
-  $('table').hidden = kind !== 'result' || mode === 0;
-  $('menu').hidden = false; $('pads').hidden = $('hud').hidden = true; $('msg').textContent = '';
+/* Qué partes del panel se ven en cada pantalla */
+const PARTS = ['tracks', 'modes', 'levels', 'table', 'shop', 'prefs', 'restart', 'leave'];
+const SCREENS = {
+  single: ['tracks', 'modes', 'levels', 'prefs'], cup: ['modes', 'levels', 'prefs'], cupSaved: ['modes', 'restart', 'prefs'],
+  table: ['table', 'leave'], shop: ['shop', 'leave'], pauseSingle: ['tracks', 'leave', 'prefs'], pauseCup: ['leave', 'prefs']
+};
+let onGo = null;
+function showMenu(screen, title, info, go, action) {
+  $('title').textContent = title; $('info').textContent = info; $('go').textContent = go; onGo = action;
+  for (const id of PARTS) $(id).hidden = !SCREENS[screen].includes(id);
+  $('menu').hidden = false; $('menu').scrollTop = 0; $('pads').hidden = $('hud').hidden = true; $('msg').textContent = '';
 }
 function goHome() {
-  paused = false; cup = null; state = 'menu'; loadTrack(mode === 1 ? 0 : trackId); lookAtMe(); markTrack();
-  const info = mode === 1 ? `Los ${TRACKS.length} circuitos seguidos. Puntos por carrera: ${POINTS.join(', ')}. Gana quien más sume.`
-    : 'Tres vueltas contra tres rivales. Esquiva el aceite y los tornados, y pisa las estrellas para el turbo.';
-  showMenu('home', 'Minibólidos', info, mode === 1 ? 'Empezar campeonato' : 'Correr');
+  paused = false; cup = null; state = 'menu'; clearInput(); loadTrack(saved('track', TRACKS.length - 1, 0)); lookAtMe(); markTrack();
+  if (mode === 0) { showMenu('single', 'Minibólidos', `${LAPS} vueltas contra tres rivales. Desliza para ver los ${TRACKS.length} circuitos.`, 'Correr', startRace); return; }
+  const old = loadCup();
+  if (old) showMenu('cupSaved', 'Minibólidos', `Tienes un campeonato a medias en nivel ${LEVELS[old.level].name.toLowerCase()}, con ${old.points[0]} puntos.`, `Seguir: carrera ${old.race + 1} de ${CUP_RACES}`, () => { cup = old; showShop(); });
+  else showMenu('cup', 'Minibólidos', `${CUP_RACES} circuitos al azar de los ${TRACKS.length}. Recoge llaves en la pista y mejora el coche entre carreras.`, 'Empezar campeonato', () => { cup = newCup(); saveCup(); startRace(); });
 }
 function lookAtMe() { cam.x = track.me.x; cam.y = track.me.y; }
-function newRace() {
-  if (mode === 1) {
-    if (cup === null || cup.over) cup = { race: 0, points: COLORS.map(() => 0), last: [], over: false };
-    loadTrack(cup.race);
-  } else resetRace();
-  track.me.human = true; state = 'race'; count = 3; lookAtMe();
-}
 function startRace() {
-  startAudio();
-  if (paused) paused = false; else newRace();
-  $('menu').hidden = true; $('pads').hidden = $('hud').hidden = false;
+  if (cup) loadTrack(cup.order[cup.race]); else resetRace();
+  track.me.human = true; state = 'race'; count = 3; lookAtMe(); openTrack();
 }
+function resume() { paused = false; openTrack(); }
+function openTrack() { $('menu').hidden = true; $('pads').hidden = $('hud').hidden = false; }
 function finish() {
   const key = 'best' + trackId, old = Number(store.get(key)) || Infinity, pos = place();
   if (bestLap < old) store.set(key, bestLap);
-  if (mode === 1) award();
+  if (cup) award(pos);
   track.me.human = false; clearInput(); state = 'over';
   const record = bestLap < old ? 'Es tu nuevo récord.' : `Tu récord es ${fmt(old)}.`;
-  const times = `Tiempo ${fmt(track.me.done)}. Mejor vuelta ${fmt(bestLap)}. ${record}`;
-  setTimeout(mode === 1 ? showCup : showResult, 1200, pos, times);
+  setTimeout(cup ? showCup : showResult, 1200, pos, `Mejor vuelta ${fmt(bestLap)}. ${record}`);
 }
 const headline = pos => pos === 1 ? '¡Ganaste!' : `Has quedado ${pos}º`;
-function showResult(pos, times) { showMenu('result', headline(pos), times, 'Otra carrera'); }
+function showResult(pos, times) { showMenu('single', headline(pos), `Tiempo ${fmt(track.me.done)}. ${times}`, 'Otra carrera', startRace); }
 
 /* ---------- Campeonato ---------- */
-function award() {
-  cup.last = COLORS.map(() => 0);
+function newCup() {
+  const ids = TRACKS.map((_, i) => i);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  const zeros = COLORS.map(() => 0);
+  return { order: ids.slice(0, CUP_RACES).sort((a, b) => a - b), race: 0, level, points: zeros, last: zeros, keys: 0, up: [...NO_UPGRADES] };
+}
+const saveCup = () => store.set('cup', cup.race < CUP_RACES ? JSON.stringify(cup) : '');
+const listOf = (a, len, max) => Array.isArray(a) && a.length === len && a.every(v => Number.isInteger(v) && v >= 0 && v <= max);
+function validCup(c) {
+  return listOf(c?.order, CUP_RACES, TRACKS.length - 1) && listOf([c.race, c.level], 2, CUP_RACES - 1) && c.level < LEVELS.length
+    && listOf(c.points, COLORS.length, 999) && listOf(c.last, COLORS.length, 999) && listOf(c.up, UPGRADES.length, COSTS.length) && listOf([c.keys], 1, 9999);
+}
+function loadCup() {
+  try { const c = JSON.parse(store.get('cup') || 'null'); return validCup(c) ? c : null; } catch { return null; } // guardado dañado: se empieza de cero
+}
+function award(pos) {
+  cup.last = COLORS.map(() => 0); cup.points = [...cup.points];
   ranking().forEach((c, i) => { cup.last[c.who] = POINTS[i]; cup.points[c.who] += POINTS[i]; });
-  cup.race++; cup.over = cup.race === TRACKS.length;
+  cup.keys += track.keys + KEYS_BONUS[pos - 1]; cup.race++; saveCup();
 }
 // A igualdad de puntos va delante quien quedó mejor en la última carrera
 const standings = () => cup.points.map((pts, who) => ({ who, pts, last: cup.last[who] })).sort((a, b) => b.pts - a.pts || b.last - a.last);
 function showCup(pos, times) {
   const order = standings(), final = 1 + order.findIndex(e => e.who === 0);
   $('table').innerHTML = order.map((e, i) => `<li class="${e.who ? '' : 'me'}" style="--c:${COLORS[e.who]}">${i + 1}º <i></i>${NAMES[e.who]}<b>${e.pts} pt</b><small>+${e.last}</small></li>`).join('');
-  if (cup.over) showMenu('result', final === 1 ? '¡Campeón!' : `${final}º en la final`, `Campeonato en nivel ${LEVELS[level].name.toLowerCase()} terminado. ${times}`, 'Nuevo campeonato');
-  else showMenu('result', headline(pos), `Carrera ${cup.race} de ${TRACKS.length}. ${times}`, `Siguiente: ${TRACKS[cup.race].name}`);
+  if (cup.race === CUP_RACES) { showMenu('table', final === 1 ? '¡Campeón!' : `${final}º en la final`, `Campeonato en nivel ${rules().name.toLowerCase()} terminado. ${times}`, 'Nuevo campeonato', goHome); return; }
+  showMenu('table', headline(pos), `Carrera ${cup.race} de ${CUP_RACES}. Llaves: ${track.keys} de la pista y ${KEYS_BONUS[pos - 1]} por tu puesto.`, 'Ir al taller', showShop);
+}
+function showShop() {
+  $('shop').innerHTML = UPGRADES.map(([name, what], i) => {
+    const n = cup.up[i], cost = COSTS[n], pips = COSTS.map((_, k) => `<u class="${k < n ? 'on' : ''}"></u>`).join('');
+    return `<button data-i="${i}" ${cost <= cup.keys ? '' : 'disabled'}><span>${name}<small>${what}</small></span><em>${pips}</em><b>${cost ? `${cost} llaves` : 'Al máximo'}</b></button>`;
+  }).join('');
+  showMenu('shop', 'Taller', `Tienes ${cup.keys} llaves. Carrera ${cup.race + 1} de ${CUP_RACES}.`, `Correr en ${TRACKS[cup.order[cup.race]].name}`, startRace);
+}
+function buy(i) {
+  const cost = COSTS[cup.up[i]];
+  if (!(cost <= cup.keys)) return;
+  cup.keys -= cost; cup.up[i]++; saveCup(); beep(660, .15); showShop();
 }
 function pause() {
   if (state !== 'race' || paused) return;
   paused = true; clearInput(); engineSound();
-  showMenu('pause', 'Pausa', mode === 1 ? 'Si sales al menú, pierdes el campeonato.' : 'Si cambias de circuito, empieza una carrera nueva.', 'Seguir');
+  if (cup) showMenu('pauseCup', 'Pausa', 'Si sales, el campeonato se guarda y esta carrera se repite.', 'Seguir', resume);
+  else showMenu('pauseSingle', 'Pausa', 'Si cambias de circuito, empieza una carrera nueva.', 'Seguir', resume);
 }
 function clearInput() { Object.assign(input, { x: 0, gas: false, brake: false }); lightPads(); }
 
 function buildTrackButtons() {
-  $('tracks').innerHTML = TRACKS.map((t, i) => `<button style="--c:${t.ground}" data-i="${i}" aria-pressed="${i === trackId}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${sampleTrack(t.pts).map(p => p.x.toFixed() + ',' + p.y.toFixed()).join(' ')}" fill="none" stroke="#1b1420" stroke-width="110" stroke-linejoin="round"/></svg>${t.name}</button>`).join('');
+  $('tracks').innerHTML = TRACKS.map((t, i) => `<button style="--c:${THEMES[t.theme].ground}" data-i="${i}" aria-pressed="${i === trackId}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${sampleTrack(t.pts).map(p => p.x.toFixed() + ',' + p.y.toFixed()).join(' ')}" fill="none" stroke="#1b1420" stroke-width="110" stroke-linejoin="round"/></svg>${t.name}</button>`).join('');
 }
 function markTrack() { [...$('tracks').children].forEach((b, i) => b.setAttribute('aria-pressed', i === trackId)); }
 $('tracks').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  trackId = Number(b.dataset.i); store.set('track', trackId); goHome();
+  store.set('track', b.dataset.i); goHome();
 });
 function segment(id, labels, current, pick) {
   $(id).innerHTML = labels.map((l, i) => `<button class="seg" data-i="${i}" aria-pressed="${i === current}">${l}</button>`).join('');
@@ -442,10 +611,12 @@ function segment(id, labels, current, pick) {
     pick(Number(b.dataset.i));
   });
 }
-segment('modes', MODES, mode, i => { mode = i; store.set('mode', i); trackId = saved('track', 2, 0); goHome(); });
+segment('modes', MODES, mode, i => { mode = i; store.set('mode', i); goHome(); });
 segment('levels', LEVELS.map(l => l.name), level, i => { level = i; store.set('level', i); });
-$('quit').addEventListener('click', () => { trackId = saved('track', 2, 0); goHome(); });
-$('go').addEventListener('click', startRace);
+$('quit').addEventListener('click', goHome);
+$('go').addEventListener('click', () => { startAudio(); onGo(); });
+$('shop').addEventListener('click', e => { const b = e.target.closest('button'); if (b) buy(Number(b.dataset.i)); });
+$('restart').addEventListener('click', () => { store.set('cup', ''); goHome(); });
 $('pause').addEventListener('click', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
