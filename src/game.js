@@ -127,7 +127,7 @@ function paintTrack(t, pts, jumps) {
 /* ---------- Estado ---------- */
 const input = { x: 0, gas: false, brake: false };
 const saved = (k, max, def) => { const v = store.get(k); return v === null ? def : Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)); };
-let trackId = saved('track', TRACKS.length - 1, 0), mode = saved('mode', 1, 0), level = saved('level', 2, 1), cup = null, track, state = 'menu', clock = 0, count = 0, lapStart = 0, bestLap = Infinity, paused = false;
+let trackId = saved('track', TRACKS.length - 1, 0), mode = saved('mode', 1, 0), level = saved('level', 2, 1), cup = null, control = null, onFinish = null, track, state = 'menu', clock = 0, count = 0, lapStart = 0, bestLap = Infinity, paused = false;
 
 const pointAt = t => Math.floor(t * track.pts.length);
 function itemAt(type, idx, off) {
@@ -193,8 +193,6 @@ function loadTrack(id) {
   track.cones = list.filter(i => i[0] === 'cones').map(([, t, side]) => ({ idx: pointAt(t), side }));
   track.items = list.flatMap(makeItems);
   for (let i = 0; cup && i < KEYS_ON_TRACK; i++) { const key = itemAt('wrench', 0, 0); moveKey(key); track.items.push(key); }
-  track.img = paintTrack(track, track.pts, track.jumps);
-  document.body.style.background = track.ground;
   resetRace();
 }
 function resetRace() {
@@ -285,7 +283,7 @@ function moveCar(car, dt) {
   rescue(car, dt);
   if (waiting(car)) { car.safe -= dt; return; }
   if (!car.human) slipUp(car, dt);
-  if (car.air > 0) fly(car, dt); else driveCar(car, car.human ? humanControl() : aiControl(car), dt);
+  if (car.air > 0) fly(car, dt); else driveCar(car, car.human ? control() : aiControl(car), dt);
   dragCone(car, dt);
   locate(car);
   if (!waiting(car) && car.air <= 0) { checkJumps(car, dt); touchItems(car); }
@@ -351,7 +349,7 @@ function countLaps(car) {
   if (car.done || car.prog < (car.laps + 1) * track.pts.length) return;
   car.laps++;
   if (car.human) { bestLap = Math.min(bestLap, clock - lapStart); lapStart = clock; beep(660, .12); }
-  if (car.laps === LAPS && state === 'race') { car.done = clock; if (car.human) finish(); }
+  if (car.laps === LAPS && state === 'race') { car.done = clock; if (car.human) onFinish(); }
 }
 function tick(dt) {
   if (count > 0) {
@@ -456,7 +454,14 @@ function follow(dt) {
   const cy = vh * (state === 'menu' ? .2 : portrait ? .42 : .5);
   return { zoom, x: vw / 2 - cam.x * zoom, y: cy - cam.y * zoom };
 }
+/* Se pinta una vez, la primera que se ve */
+function paintOnce() {
+  if (track.img) return;
+  track.img = paintTrack(track, track.pts, track.jumps);
+  document.body.style.background = track.ground;
+}
 function render(dt) {
+  paintOnce();
   const v = follow(dt);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = track.ground; g.fillRect(0, 0, vw, vh);
   g.setTransform(dpr * v.zoom, 0, 0, dpr * v.zoom, dpr * v.x, dpr * v.y);
@@ -503,6 +508,7 @@ function beep(freq, len) {
   o.type = 'square'; o.frequency.value = freq; v.gain.setValueAtTime(.06, t); v.gain.exponentialRampToValueAtTime(.001, t + len);
   o.connect(v).connect(audio.destination); o.start(); o.stop(t + len);
 }
+function toggleSound() { soundOn = !soundOn; store.set('sound', soundOn ? 'yes' : 'no'); }
 function engineSound() {
   if (!engine) return;
   const sp = Math.hypot(track.me.vx, track.me.vy), on = soundOn && state === 'race' && !paused;
@@ -541,7 +547,7 @@ function finish() {
   const key = (cup ? 'cuplap' : 'lap') + trackId,   // el coche mejorado del campeonato tiene sus propios récords
      old = Number(store.get(key)) || Infinity, pos = place();
   if (bestLap < old) store.set(key, bestLap);
-  if (cup) award(pos);
+  if (cup) award(pos, ranking());
   track.me.human = false; clearInput(); state = 'over';
   const record = bestLap < old ? 'Es tu nuevo récord.' : `Tu récord es ${fmt(old)}.`;
   setTimeout(cup ? showCup : showResult, 1200, pos, `Mejor vuelta ${fmt(bestLap)}. ${record}`);
@@ -565,9 +571,9 @@ function validCup(c) {
 function loadCup() {
   try { const c = JSON.parse(store.get('cup') || 'null'); return validCup(c) ? c : null; } catch { return null; } // guardado dañado: se empieza de cero
 }
-function award(pos) {
+function award(pos, order) {
   cup.last = COLORS.map(() => 0); cup.points = [...cup.points];
-  ranking().forEach((c, i) => { cup.last[c.who] = POINTS[i]; cup.points[c.who] += POINTS[i]; });
+  order.forEach((c, i) => { cup.last[c.who] = POINTS[i]; cup.points[c.who] += POINTS[i]; });
   cup.keys += track.keys + KEYS_BONUS[pos - 1]; cup.race++; saveCup();
 }
 // A igualdad de puntos va delante quien quedó mejor en la última carrera
@@ -588,7 +594,7 @@ function showShop() {
 function buy(i) {
   const cost = COSTS[cup.up[i]];
   if (!(cost <= cup.keys)) return;
-  cup.keys -= cost; cup.up[i]++; saveCup(); beep(660, .15); showShop();
+  cup.keys -= cost; cup.up[i]++; saveCup(); showShop();
 }
 function pause() {
   if (state !== 'race' || paused) return;
@@ -638,7 +644,7 @@ function showOptions() {
   $('sound').textContent = `Sonido: ${soundOn ? 'sí' : 'no'}`; $('sound').setAttribute('aria-pressed', soundOn);
 }
 $('swap').addEventListener('click', () => { store.set('side', $('pads').classList.toggle('swap') ? 'right' : 'left'); showOptions(); });
-$('sound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn ? 'yes' : 'no'); showOptions(); });
+$('sound').addEventListener('click', () => { toggleSound(); showOptions(); });
 
 /* Flechas de giro: se puede deslizar el pulgar de una a otra sin levantarlo */
 function steerAt(e) {
@@ -675,5 +681,6 @@ function frame(now) {
   while (acc >= STEP) { if (!paused) tick(STEP); acc -= STEP; }
   render(dt); engineSound(); requestAnimationFrame(frame);
 }
+control = humanControl; onFinish = finish;
 resize(); buildTrackButtons(); showOptions(); goHome();
 requestAnimationFrame(frame);

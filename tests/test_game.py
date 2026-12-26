@@ -22,13 +22,15 @@ def shot(page, name):
         page.screenshot(path=os.path.join(SHOTS, name + '.png'))
 
 
+# el mismo azar en todas las ejecuciones
+SEED = "(()=>{let s=1;window.seed=v=>{s=v};Math.random=()=>(s=s*16807%2147483647)/2147483647})()"
 ALONE = """()=>{mode=0;goHome();loadTrack(0);state='race';count=0;paused=true;track.me.human=true;track.cars=[track.me];$('menu').hidden=true;$('pads').hidden=$('hud').hidden=false;}"""
 AIM = """([v,a])=>{const m=track.me,p=track.pts[10];Object.assign(m,{idx:10,prog:10,ang:p.ang+a,x:p.x+p.nx*88*Math.sign(a),y:p.y+p.ny*88*Math.sign(a),spin:0,boost:0,safe:0});m.vx=v*Math.cos(m.ang);m.vy=v*Math.sin(m.ang);cam.x=m.x;cam.y=m.y;}"""
 RUN = "s=>{for(let i=0;i<Math.round(s*120);i++)tick(STEP)}"
-AUTOPILOT = "()=>{const own=humanControl;humanControl=()=>aiControl(track.me);count=0;for(let i=0;i<120*200&&state==='race';i++)tick(STEP);humanControl=own}"
+AUTOPILOT = "()=>{seed(7);paused=false;const own=control;control=()=>aiControl(track.me);count=0;for(let i=0;i<120*200&&state==='race';i++)tick(STEP);control=own}"
 FITS = "[...document.querySelectorAll('#panel button,#table li')].filter(e=>e.offsetParent&&!e.closest('#tracks')).every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)"
 PADS_FIT = "(()=>{const b=['steer','brake','gas'].map(i=>$(i).getBoundingClientRect());return b[0].left>=0&&b[0].width>=100&&b[0].right<b[1].left&&b[1].right<b[2].left&&b[2].right<=innerWidth&&b.every(x=>x.bottom<=innerHeight)})()"
-RIVALS = """()=>LEVELS.map((_,l)=>{level=l;let sum=0,n=0,crashes=0,out=0;for(let rep=0;rep<1;rep++)for(let t=0;t<TRACKS.length;t++){loadTrack(t);track.cars=track.cars.filter(c=>c!==track.me);state='race';const was=new Set();for(let i=0;i<120*200&&track.cars.some(c=>!c.done);i++){tick(STEP);for(const c of track.cars){if(c.wreck&&!was.has(c)){crashes++;was.add(c)}if(!c.wreck)was.delete(c)}}for(const c of track.cars){if(c.done){sum+=c.done;n++}else out++}}return {t:+(sum/n).toFixed(1),crashes,out}})"""
+RIVALS = """()=>LEVELS.map((_,l)=>{seed(5);level=l;let sum=0,n=0,crashes=0,out=0;for(let rep=0;rep<1;rep++)for(let t=0;t<TRACKS.length;t++){loadTrack(t);track.cars=track.cars.filter(c=>c!==track.me);state='race';const was=new Set();for(let i=0;i<120*200&&track.cars.some(c=>!c.done);i++){tick(STEP);for(const c of track.cars){if(c.wreck&&!was.has(c)){crashes++;was.add(c)}if(!c.wreck)was.delete(c)}}for(const c of track.cars){if(c.done){sum+=c.done;n++}else out++}}return {t:+(sum/n).toFixed(1),crashes,out}})"""
 
 
 def test_touch(context, page):
@@ -147,7 +149,7 @@ def test_records(page):
     lap = page.evaluate(REVERSE)
     check('volver a cruzar la meta marcha atrás no cuenta como vuelta', lap['back'] and lap['best'] == lap['first'], lap)
     page.evaluate("Object.keys(localStorage).forEach(k=>localStorage.removeItem(k))")
-    page.evaluate("mode=1;cup=newCup();cup.up=UPGRADES.map(()=>4);startRace()")
+    page.evaluate("seed(9);mode=1;cup=newCup();cup.up=UPGRADES.map(()=>4);startRace()")
     ident = page.evaluate('trackId')
     finish_race(page)
     page.evaluate(f"cup=null;mode=0;store.set('track',{ident});goHome();startRace()")
@@ -157,7 +159,7 @@ def test_records(page):
 
 
 CAMERA = """fps=>{goHome();track.me.vx=track.me.vy=0;cam.x=track.me.x-400;cam.y=track.me.y;for(let i=0;i<fps/4;i++)follow(1/fps);return track.me.x-cam.x}"""
-KEYS_BEHIND = """()=>{cup=newCup();let bad=0;for(let r=0;r<20;r++)for(let i=0;i<TRACKS.length;i++){loadTrack(i);for(const k of track.items.filter(x=>x.type==='wrench'))
+KEYS_BEHIND = """()=>{seed(3);cup=newCup();let bad=0;for(let r=0;r<20;r++)for(let i=0;i<TRACKS.length;i++){loadTrack(i);for(const k of track.items.filter(x=>x.type==='wrench'))
   if(track.cones.some(c=>[...Array(CONE.steps).keys()].some(q=>{const p=track.pts[mod(c.idx+q,track.pts.length)];return Math.hypot(k.x-p.x,k.y-p.y)<44})))bad++}goHome();return bad}"""
 
 
@@ -193,14 +195,14 @@ def finish_race(page):
 
 
 def test_cup(page):
-    page.evaluate("store.set('cup','');goHome()")
+    page.evaluate("seed(11);store.set('cup','');goHome()")
     page.tap('#modes button:nth-child(2)')
     page.tap('#levels button:nth-child(1)')
-    page.tap('#go')
+    page.evaluate("seed(11);$('go').click()")
     order = page.evaluate('cup.order')
     check('9 circuitos distintos de los 15', len(set(order)) == 9 and all(0 <= i < 15 for i in order), order)
     check('hay llaves en la pista', page.evaluate("track.items.filter(i=>i.type==='wrench').length===4"))
-    page.evaluate("count=0;(()=>{const k=track.items.find(i=>i.type==='wrench');track.me.x=k.x;track.me.y=k.y;touchItems(track.me)})()")
+    page.evaluate("paused=true;count=0;(()=>{const k=track.items.find(i=>i.type==='wrench');track.me.x=k.x;track.me.y=k.y;touchItems(track.me)})()")
     check('coger una llave la suma', page.evaluate('track.keys>=1'))
     names = []
     for i in range(9):
@@ -215,7 +217,7 @@ def test_cup(page):
             page.tap('#go')
             if i == 0:
                 test_shop(page)
-            page.tap('#go')
+            page.evaluate(f"seed({100 + i});$('go').click()")
         if i == 1:
             check('se sale según la clasificación', page.evaluate('track.cars.map(c=>c.who).join()===standings().map(e=>e.who).join()'))
     check('corre los 9 en orden', names == order)
@@ -286,6 +288,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get('CHROME'), args=['--no-sandbox'])
         context = browser.new_context(viewport={'width': 390, 'height': 760}, has_touch=True, is_mobile=True, device_scale_factor=2)
+        context.add_init_script(SEED)
         page, errors, requests = context.new_page(), [], []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('request', lambda r: requests.append(r.url) if r.url.startswith('http') else None)
