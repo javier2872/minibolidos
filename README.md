@@ -1,0 +1,23 @@
+# Minibólidos
+
+Juego de carreras arcade para móvil, visto desde arriba, al estilo de los juegos de PC de los 90. Código, circuitos y gráficos propios.
+
+- Tres circuitos, tres rivales y tres niveles de dificultad
+- Carrera suelta o campeonato por puntos
+- Aceite, charcos, barro, tornados, turbos y un helicóptero que repone el coche tras un choque
+
+## Instalar en el móvil
+
+En **Releases → Última versión**, descarga `minibolidos.apk` y ábrelo.
+
+## Desarrollo
+
+Necesita Node 24 y Python 3.
+
+```bash
+npm ci
+npm run build    # monta www/index.html
+npm run lint
+pip install -r tests/requirements.txt && python3 -m playwright install chromium
+npm test
+```

@@ -1,0 +1,23 @@
+{
+  "name": "minibolidos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Juego de carreras arcade visto desde arriba, para móvil",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "lint": "eslint .",
+    "test": "python3 tests/test_game.py"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@eslint/js": "^10.0.1",
+    "@fontsource/jersey-10": "^5.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1"
+  }
+}

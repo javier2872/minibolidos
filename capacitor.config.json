@@ -1,0 +1,7 @@
+{
+  "appId": "com.javier2872.minibolidos",
+  "appName": "Minibólidos",
+  "webDir": "www",
+  "android": { "backgroundColor": "#4f9a3a" },
+  "plugins": { "SystemBars": { "hidden": true, "initialViewportFitValueHint": "cover" } }
+}

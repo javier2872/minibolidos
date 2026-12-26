@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Minibólidos</title>
+<meta name="claude:search" content="Juego de carreras arcade visto desde arriba, para móvil, con coches diminutos, cruceta táctil para girar y botones de gas y freno. Tres circuitos (pradera, desierto y nieve), carrera suelta o campeonato por puntos, tres niveles de dificultad, tres rivales, un helicóptero que repone el coche tras un choque, manchas de aceite, charcos, barro, tornados y turbos. Estilo de los juegos de carreras cenitales de PC de los años 90.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1b1420;--paper:#fff6d8;--red:#e3262e;--sun:#ffc917;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#4f9a3a;color:var(--ink);font:22px/1.2 "Jersey 10","Arial Narrow",Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="view" aria-label="Pista de carreras"></canvas>
+
+<style>
+#hud{position:fixed;top:calc(10px + var(--st));left:calc(10px + var(--sl));right:calc(10px + var(--sr));display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+#hud .box{background:var(--ink);color:#fff;padding:6px 12px;font-size:24px;font-variant-numeric:tabular-nums}
+#hud #pos{background:var(--red);font-size:34px;line-height:1;padding:7px 12px}
+#hud button{pointer-events:auto;margin-left:auto;background:var(--paper);min-width:48px;height:48px;padding:0 12px}
+#msg{position:fixed;top:24%;left:0;right:0;text-align:center;font-size:110px;line-height:1;color:var(--sun);text-shadow:5px 5px 0 var(--ink);pointer-events:none}
+</style>
+<div id="hud" hidden><div class="box" id="pos">1º</div><div class="box"><span id="lap"></span><br><span id="time"></span></div><button id="pause">Pausa</button></div>
+<div id="msg" aria-live="polite"></div>
+
+<style>
+#pads{position:fixed;left:calc(14px + var(--sl));right:calc(14px + var(--sr));bottom:calc(18px + var(--sb));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#pads.swap{flex-direction:row-reverse}
+#pads>*{pointer-events:auto;touch-action:none}
+#cross{width:176px;height:176px;position:relative}
+#cross i{position:absolute;background:var(--ink);opacity:.86}
+#cross i.h{left:0;right:0;top:58px;height:60px}
+#cross i.v{top:0;bottom:0;left:58px;width:60px}
+#cross b{position:absolute;width:0;height:0;border:13px solid transparent}
+#cross .l{left:6px;top:75px;border-right-color:#fff}#cross .r{right:6px;top:75px;border-left-color:#fff}
+#cross .u{top:6px;left:75px;border-bottom-color:#fff}#cross .d{bottom:6px;left:75px;border-top-color:#fff}
+#cross .l.on{border-right-color:var(--sun)}#cross .r.on{border-left-color:var(--sun)}#cross .u.on{border-bottom-color:var(--sun)}#cross .d.on{border-top-color:var(--sun)}
+#pedals{display:flex;align-items:flex-end;gap:12px}
+#pedals button{border-radius:50%;box-shadow:0 6px 0 var(--ink);opacity:.95}
+#pedals button.on{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+#gas{width:104px;height:104px;background:var(--red);color:#fff;font-size:32px}
+#brake{width:72px;height:72px;background:var(--paper);font-size:22px}
+</style>
+<div id="pads" hidden>
+  <div id="cross" role="group" aria-label="Cruceta"><i class="h"></i><i class="v"></i><b class="l"></b><b class="r"></b><b class="u"></b><b class="d"></b></div>
+  <div id="pedals"><button id="brake">Freno</button><button id="gas">Gas</button></div>
+</div>
+
+<style>
+#menu{position:fixed;inset:0;padding:var(--st) var(--sr) 0 var(--sl);display:flex;flex-direction:column;align-items:center;overflow:auto;touch-action:pan-y;background:linear-gradient(#1b142000 15%,#1b1420cc 75%)}
+#menu button{touch-action:manipulation}
+#panel{margin-top:auto;width:100%;max-width:560px;padding:18px 18px calc(22px + var(--sb));background:var(--paper)}
+h1{margin:0;font-weight:400;font-size:clamp(52px,15vw,76px);line-height:.85;color:var(--red)}
+#panel p{margin:8px 0 14px}
+#tracks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#tracks button{padding:6px 4px 8px;background:var(--c);min-height:84px;line-height:1}
+#tracks button[aria-pressed=true]{outline:4px solid var(--ink)}
+#tracks svg{display:block;width:100%;height:62px;margin-bottom:4px}
+#go{width:100%;min-height:64px;margin-top:14px;padding:6px 10px;background:var(--red);color:#fff;font-size:clamp(26px,8vw,36px);line-height:1}
+.opts{display:flex;gap:8px;margin-top:8px}
+.opts button{flex:1;height:48px;background:#ecdca6;line-height:1}
+.opts button[aria-pressed=true].seg{background:var(--ink);color:#fff}
+#table{list-style:none;margin:0;padding:0}
+#table li{display:flex;align-items:center;gap:12px;padding:7px 10px;font-size:26px;line-height:1}
+#table li.me{background:var(--ink);color:#fff}
+#table i{width:30px;height:18px;border-radius:5px;background:var(--c)}
+#table b{margin-left:auto;white-space:nowrap;font-weight:400;font-variant-numeric:tabular-nums}
+#table small{font-size:20px;width:44px;text-align:right}
+@media(max-height:480px){#panel{max-width:760px;padding:10px 18px}h1{font-size:44px}#panel p{margin:2px 0 6px}#tracks button{min-height:0}#tracks svg{height:44px}#go{min-height:50px;margin-top:8px}}
+</style>
+<div id="menu"><div id="panel">
+  <h1 id="title">Minibólidos</h1>
+  <p id="info">Tres vueltas contra tres rivales. Esquiva el aceite y los tornados, y pisa las estrellas para el turbo.</p>
+  <div id="tracks"></div>
+  <ol id="table"></ol>
+  <div class="opts" id="modes" role="group" aria-label="Modo"></div>
+  <div class="opts" id="levels" role="group" aria-label="Dificultad"></div>
+  <button id="go">Correr</button>
+  <div class="opts" id="leave"><button id="quit">Salir al menú</button></div>
+  <div class="opts" id="prefs"><button id="swap">Cruceta: izquierda</button><button id="sound" aria-pressed="true">Sonido: sí</button></div>
+</div></div>
+
+<script src="game.js"></script></body></html>
