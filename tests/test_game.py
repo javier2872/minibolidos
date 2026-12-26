@@ -27,6 +27,7 @@ AIM = """([v,a])=>{const m=track.me,p=track.pts[10];Object.assign(m,{idx:10,prog
 RUN = "s=>{for(let i=0;i<Math.round(s*120);i++)tick(STEP)}"
 AUTOPILOT = "()=>{humanControl=()=>aiControl(track.me);count=0;for(let i=0;i<120*200&&state==='race';i++)tick(STEP)}"
 FITS = "[...document.querySelectorAll('#panel button,#table li')].filter(e=>e.offsetParent).every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)"
+PADS_FIT = "(()=>{const b=['steer','brake','gas'].map(i=>$(i).getBoundingClientRect());return b[0].left>=0&&b[0].width>=100&&b[0].right<b[1].left&&b[1].right<b[2].left&&b[2].right<=innerWidth&&b.every(x=>x.bottom<=innerHeight)})()"
 RIVALS = """()=>LEVELS.map((_,l)=>{level=l;let sum=0,n=0,crashes=0,out=0;for(let rep=0;rep<4;rep++)for(let t=0;t<TRACKS.length;t++){loadTrack(t);track.cars=track.cars.filter(c=>c!==track.me);state='race';const was=new Set();for(let i=0;i<120*200&&track.cars.some(c=>!c.done);i++){tick(STEP);for(const c of track.cars){if(c.wreck&&!was.has(c)){crashes++;was.add(c)}if(!c.wreck)was.delete(c)}}for(const c of track.cars){if(c.done){sum+=c.done;n++}else out++}}return {t:+(sum/n).toFixed(1),crashes,out}})"""
 
 
@@ -34,9 +35,10 @@ def test_touch(context, page):
     page.tap('#go')
     page.evaluate('count=0')
     cdp = context.new_cdp_session(page)
-    gas, cross = page.locator('#gas').bounding_box(), page.locator('#cross').bounding_box()
+    gas, steer = page.locator('#gas').bounding_box(), page.locator('#steer').bounding_box()
     g = {'x': gas['x'] + 50, 'y': gas['y'] + 50, 'id': 1}
-    left = {'x': cross['x'] + 20, 'y': cross['y'] + 88, 'id': 2}
+    left = {'x': steer['x'] + 20, 'y': steer['y'] + 10, 'id': 2}
+    right = {**left, 'x': steer['x'] + steer['width'] - 20, 'y': steer['y'] + steer['height'] - 10}
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [g]})
     page.wait_for_timeout(700)
     before = page.evaluate('track.me.ang')
@@ -44,9 +46,34 @@ def test_touch(context, page):
     page.wait_for_timeout(250)
     check('gas y giro a la vez con dos dedos', page.evaluate('input.gas&&input.x===-1') and page.evaluate('track.me.ang') < before)
     shot(page, 'carrera')
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [g, right]})
+    page.wait_for_timeout(100)
+    check('deslizar el pulgar cambia de lado', page.evaluate('input.gas&&input.x===1'))
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
     page.wait_for_timeout(100)
     check('al soltar se paran los controles', page.evaluate('!input.gas&&input.x===0'))
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [left]})
+    check('las flechas solo giran', page.evaluate('humanControl().steer===-1&&!humanControl().gas&&!humanControl().brake'))
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+
+
+def test_keyboard(page):
+    page.keyboard.down('ArrowUp')
+    check('teclado: arriba es gas', page.evaluate('humanControl().gas'))
+    page.keyboard.up('ArrowUp')
+    page.keyboard.down('ArrowDown')
+    check('teclado: abajo es freno', page.evaluate('humanControl().brake&&!humanControl().gas'))
+    page.keyboard.up('ArrowDown')
+    check('teclado: al soltar se para', page.evaluate('!humanControl().gas&&!humanControl().brake'))
+
+
+def test_pads_fit(page):
+    for width, height in ((320, 640), (360, 740), (740, 360)):
+        page.set_viewport_size({'width': width, 'height': height})
+        check(f'controles separados y dentro en {width}x{height}', page.evaluate(PADS_FIT))
+        if width == 740:
+            shot(page, 'apaisado')
+    page.set_viewport_size({'width': 390, 'height': 760})
 
 
 def test_crash(page):
@@ -136,6 +163,8 @@ def main():
         shot(page, 'menu')
         test_offline(page)
         test_touch(context, page)
+        test_keyboard(page)
+        test_pads_fit(page)
         test_crash(page)
         test_cup(page)
         test_menu(page)

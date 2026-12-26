@@ -32,3 +32,4 @@
 
 - 2026-12-26: primera versión: tres circuitos, choques con helicóptero, campeonato, dificultad y compilación del APK.
 - 2026-12-26: icono propio en 3D: el tornado levanta el coche sobre la pista.
+- 2026-12-26: la cruceta pasa a ser dos flechas de giro; gas y freno ya tienen sus botones.

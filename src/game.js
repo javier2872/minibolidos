@@ -102,7 +102,7 @@ function paintTrack(t, pts) {
 }
 
 /* ---------- Estado ---------- */
-const input = { x: 0, y: 0, gas: false, brake: false };
+const input = { x: 0, gas: false, brake: false };
 const saved = (k, max, def) => { const v = store.get(k); return v === null ? def : Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)); };
 let trackId = saved('track', 2, 0), mode = saved('mode', 1, 0), level = saved('level', 2, 1), cup = null, track, state = 'menu', clock = 0, count = 0, lapStart = 0, bestLap = Infinity, paused = false;
 
@@ -129,7 +129,7 @@ function resetRace() {
 
 /* ---------- Física ---------- */
 function humanControl() {
-  return { steer: input.x, gas: input.gas || input.y < 0, brake: input.brake || input.y > 0 };
+  return { steer: input.x, gas: input.gas, brake: input.brake };
 }
 function slipUp(car, dt) {
   car.slip -= dt;
@@ -424,7 +424,7 @@ function pause() {
   paused = true; clearInput(); engineSound();
   showMenu('pause', 'Pausa', mode === 1 ? 'Si sales al menú, pierdes el campeonato.' : 'Si cambias de circuito, empieza una carrera nueva.', 'Seguir');
 }
-function clearInput() { Object.assign(input, { x: 0, y: 0, gas: false, brake: false }); }
+function clearInput() { Object.assign(input, { x: 0, gas: false, brake: false }); lightPads(); }
 
 function buildTrackButtons() {
   $('tracks').innerHTML = TRACKS.map((t, i) => `<button style="--c:${t.ground}" data-i="${i}" aria-pressed="${i === trackId}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${sampleTrack(t.pts).map(p => p.x.toFixed() + ',' + p.y.toFixed()).join(' ')}" fill="none" stroke="#1b1420" stroke-width="110" stroke-linejoin="round"/></svg>${t.name}</button>`).join('');
@@ -452,19 +452,21 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 function showOptions() {
   const right = store.get('side') === 'right' || $('pads').classList.contains('swap');
   $('pads').classList.toggle('swap', right);
-  $('swap').textContent = `Cruceta: ${right ? 'derecha' : 'izquierda'}`;
+  $('swap').textContent = `Flechas: ${right ? 'derecha' : 'izquierda'}`;
   $('sound').textContent = `Sonido: ${soundOn ? 'sí' : 'no'}`; $('sound').setAttribute('aria-pressed', soundOn);
 }
 $('swap').addEventListener('click', () => { store.set('side', $('pads').classList.toggle('swap') ? 'right' : 'left'); showOptions(); });
 $('sound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn ? 'yes' : 'no'); showOptions(); });
 
-/* Cruceta: se puede deslizar el pulgar sin levantarlo */
-function crossAt(e) {
-  const r = $('cross').getBoundingClientRect(), dx = (e.clientX - r.left) / r.width - .5, dy = (e.clientY - r.top) / r.height - .5;
-  input.x = Math.abs(dx) > .1 ? Math.sign(dx) : 0; input.y = Math.abs(dy) > .22 ? Math.sign(dy) : 0; lightCross();
+/* Flechas de giro: se puede deslizar el pulgar de una a otra sin levantarlo */
+function steerAt(e) {
+  const r = $('steer').getBoundingClientRect();
+  input.x = e.clientX < r.left + r.width / 2 ? -1 : 1; lightPads();
 }
-function lightCross() {
-  for (const [k, on] of [['l', input.x < 0], ['r', input.x > 0], ['u', input.y < 0], ['d', input.y > 0]]) $('cross').querySelector('.' + k).classList.toggle('on', on);
+function lightPads() {
+  $('steer').querySelector('.l').classList.toggle('on', input.x < 0);
+  $('steer').querySelector('.r').classList.toggle('on', input.x > 0);
+  for (const k of ['gas', 'brake']) $(k).classList.toggle('on', input[k]);
 }
 function hold(el, down, up) {
   let id = null;
@@ -473,14 +475,14 @@ function hold(el, down, up) {
   el.addEventListener('pointermove', e => { if (e.pointerId === id) down(e); });
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
-hold($('cross'), crossAt, () => { input.x = input.y = 0; lightCross(); });
+hold($('steer'), steerAt, () => { input.x = 0; lightPads(); });
 for (const k of ['gas', 'brake']) {
-  const set = on => () => { input[k] = on; $(k).classList.toggle('on', on); };
+  const set = on => () => { input[k] = on; lightPads(); };
   hold($(k), set(true), set(false));
 }
-const KEYS = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['y', -1], ArrowDown: ['y', 1] };
-addEventListener('keydown', e => { const k = KEYS[e.key]; if (k && state === 'race') { e.preventDefault(); input[k[0]] = k[1]; lightCross(); } if (e.key === 'Escape') pause(); });
-addEventListener('keyup', e => { const k = KEYS[e.key]; if (k && input[k[0]] === k[1]) { input[k[0]] = 0; lightCross(); } });
+const KEYS = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['gas', true], ArrowDown: ['brake', true] };
+addEventListener('keydown', e => { const k = KEYS[e.key]; if (k && state === 'race') { e.preventDefault(); input[k[0]] = k[1]; lightPads(); } if (e.key === 'Escape') pause(); });
+addEventListener('keyup', e => { const k = KEYS[e.key]; if (k && input[k[0]] === k[1]) { input[k[0]] = k[0] === 'x' ? 0 : false; lightPads(); } });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('resize', resize);
 

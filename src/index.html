@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Minibólidos</title>
-<meta name="claude:search" content="Juego de carreras arcade visto desde arriba, para móvil, con coches diminutos, cruceta táctil para girar y botones de gas y freno. Tres circuitos (pradera, desierto y nieve), carrera suelta o campeonato por puntos, tres niveles de dificultad, tres rivales, un helicóptero que repone el coche tras un choque, manchas de aceite, charcos, barro, tornados y turbos. Estilo de los juegos de carreras cenitales de PC de los años 90.">
+<meta name="claude:search" content="Juego de carreras arcade visto desde arriba, para móvil, con coches diminutos, dos flechas táctiles para girar y botones de gas y freno. Tres circuitos (pradera, desierto y nieve), carrera suelta o campeonato por puntos, tres niveles de dificultad, tres rivales, un helicóptero que repone el coche tras un choque, manchas de aceite, charcos, barro, tornados y turbos. Estilo de los juegos de carreras cenitales de PC de los años 90.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <style>
@@ -28,25 +28,24 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 <div id="msg" aria-live="polite"></div>
 
 <style>
-#pads{position:fixed;left:calc(14px + var(--sl));right:calc(14px + var(--sr));bottom:calc(18px + var(--sb));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#pads{--gas:104px;--brake:72px;position:fixed;left:calc(14px + var(--sl));right:calc(14px + var(--sr));bottom:calc(18px + var(--sb));display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
 #pads.swap{flex-direction:row-reverse}
 #pads>*{pointer-events:auto;touch-action:none}
-#cross{width:176px;height:176px;position:relative}
-#cross i{position:absolute;background:var(--ink);opacity:.86}
-#cross i.h{left:0;right:0;top:58px;height:60px}
-#cross i.v{top:0;bottom:0;left:58px;width:60px}
-#cross b{position:absolute;width:0;height:0;border:13px solid transparent}
-#cross .l{left:6px;top:75px;border-right-color:#fff}#cross .r{right:6px;top:75px;border-left-color:#fff}
-#cross .u{top:6px;left:75px;border-bottom-color:#fff}#cross .d{bottom:6px;left:75px;border-top-color:#fff}
-#cross .l.on{border-right-color:var(--sun)}#cross .r.on{border-left-color:var(--sun)}#cross .u.on{border-bottom-color:var(--sun)}#cross .d.on{border-top-color:var(--sun)}
+#steer{display:flex;gap:8px;width:min(240px,100vw - 28px - var(--gas) - var(--brake) - 26px - var(--sl) - var(--sr));height:112px}
+#steer b{flex:1;display:grid;place-items:center;background:var(--ink);opacity:.88}
+#steer b::before{content:"";border:20px solid transparent}
+#steer .l::before{border-right-color:#fff;margin-left:-20px}#steer .r::before{border-left-color:#fff;margin-right:-20px}
+#steer .on{background:var(--sun);opacity:1}
+#steer .l.on::before{border-right-color:var(--ink)}#steer .r.on::before{border-left-color:var(--ink)}
 #pedals{display:flex;align-items:flex-end;gap:12px}
 #pedals button{border-radius:50%;box-shadow:0 6px 0 var(--ink);opacity:.95}
 #pedals button.on{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
-#gas{width:104px;height:104px;background:var(--red);color:#fff;font-size:32px}
-#brake{width:72px;height:72px;background:var(--paper);font-size:22px}
+#gas{width:var(--gas);height:var(--gas);background:var(--red);color:#fff;font-size:32px}
+#brake{width:var(--brake);height:var(--brake);background:var(--paper);font-size:22px}
+@media(max-width:350px){#pads{--gas:88px;--brake:64px}}
 </style>
 <div id="pads" hidden>
-  <div id="cross" role="group" aria-label="Cruceta"><i class="h"></i><i class="v"></i><b class="l"></b><b class="r"></b><b class="u"></b><b class="d"></b></div>
+  <div id="steer" role="group" aria-label="Girar"><b class="l"></b><b class="r"></b></div>
   <div id="pedals"><button id="brake">Freno</button><button id="gas">Gas</button></div>
 </div>
 
@@ -81,7 +80,7 @@ h1{margin:0;font-weight:400;font-size:clamp(52px,15vw,76px);line-height:.85;colo
   <div class="opts" id="levels" role="group" aria-label="Dificultad"></div>
   <button id="go">Correr</button>
   <div class="opts" id="leave"><button id="quit">Salir al menú</button></div>
-  <div class="opts" id="prefs"><button id="swap">Cruceta: izquierda</button><button id="sound" aria-pressed="true">Sonido: sí</button></div>
+  <div class="opts" id="prefs"><button id="swap">Flechas: izquierda</button><button id="sound" aria-pressed="true">Sonido: sí</button></div>
 </div></div>
 
 <script src="game.js"></script></body></html>
