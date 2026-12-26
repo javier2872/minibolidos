@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -25,6 +26,15 @@ public class MainActivity extends BridgeActivity {
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemBars();
+        // Atrás: primero lo atiende el juego (pausa o menú); si no hay nada que cerrar, la app pasa a segundo plano
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                getBridge().getWebView().evaluateJavascript("window.goBack()", handled -> {
+                    if (!"true".equals(handled)) moveTaskToBack(true);
+                });
+            }
+        });
     }
 
     @Override

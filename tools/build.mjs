@@ -9,7 +9,8 @@ function swap(html, pattern, text) {
 }
 
 const font = readFileSync(FONT).toString('base64');
-const face = `<style>@font-face{font-family:"Jersey 10";src:url(data:font/woff2;base64,${font}) format("woff2")}</style>`;
+// la letra no trae un «º» de verdad (pinta una «o»): ese signo se deja a la letra del sistema
+const face = `<style>@font-face{unicode-range:U+20-B9,U+BB-FF;font-family:"Jersey 10";src:url(data:font/woff2;base64,${font}) format("woff2")}</style>`;
 let html = readFileSync('src/index.html', 'utf8');
 html = swap(html, /<link rel="stylesheet" href="https:\/\/fonts[^>]*>/, face);
 for (const file of ['tracks.js', 'game.js']) {

@@ -156,6 +156,28 @@ def test_records(page):
     page.evaluate("Object.keys(localStorage).forEach(k=>localStorage.removeItem(k));mode=0;goHome()")
 
 
+CAMERA = """fps=>{goHome();track.me.vx=track.me.vy=0;cam.x=track.me.x-400;cam.y=track.me.y;for(let i=0;i<fps/4;i++)follow(1/fps);return track.me.x-cam.x}"""
+KEYS_BEHIND = """()=>{cup=newCup();let bad=0;for(let r=0;r<20;r++)for(let i=0;i<TRACKS.length;i++){loadTrack(i);for(const k of track.items.filter(x=>x.type==='wrench'))
+  if(track.cones.some(c=>[...Array(CONE.steps).keys()].some(q=>{const p=track.pts[mod(c.idx+q,track.pts.length)];return Math.hypot(k.x-p.x,k.y-p.y)<44})))bad++}goHome();return bad}"""
+
+
+def test_details(page):
+    slow, fast = page.evaluate(CAMERA, 60), page.evaluate(CAMERA, 120)
+    check('la cámara va igual a 60 y a 120 Hz', abs(slow - fast) < 5, [round(slow), round(fast)])
+    check('la letra pinta bien el signo º', page.evaluate("(()=>{const c=document.createElement('canvas').getContext('2d');c.font='100px '+getComputedStyle(document.body).fontFamily;return c.measureText('º').actualBoundingBoxDescent<-15})()"))
+    check('ninguna llave entre los conos', page.evaluate(KEYS_BEHIND) == 0)
+    page.tap('#go')
+    page.evaluate('audio.suspend()')
+    page.wait_for_timeout(200)
+    page.tap('#pause')
+    page.tap('#go')
+    page.wait_for_timeout(300)
+    check('el sonido vuelve tras una interrupción', page.evaluate("audio.state==='running'"))
+    check('atrás en carrera: pausa', page.evaluate("goBack()&&paused"))
+    check('atrás en la pausa: vuelve al menú', page.evaluate("goBack()&&state==='menu'&&!paused"))
+    check('atrás en el menú: deja salir', page.evaluate('goBack()===false'))
+
+
 def test_tracks(page):
     bad = page.evaluate("""TRACKS.flatMap((t,i)=>{loadTrack(i);const n=track.pts.length,out=[];
       for(const j of track.jumps){let turn=0;for(let k=-14;k<14;k++)turn=Math.max(turn,Math.abs(angDiff(track.pts[mod(j.idx+k,n)].ang,j.ang)));if(turn>.4)out.push(t.name+': salto en curva');
@@ -276,6 +298,7 @@ def main():
         test_pads_fit(page)
         test_crash(page)
         test_records(page)
+        test_details(page)
         test_tracks(page)
         test_jumps(page)
         test_cones(page)

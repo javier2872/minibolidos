@@ -1,7 +1,7 @@
 name: Compilar APK
 
 # En cada subida a main (o a mano): pasa linter y pruebas y, si todo va bien,
-# compila el APK y lo deja en Releases -> "Última versión".
+# compila el APK y lo deja en Releases.
 on:
   push:
     branches: [main]
@@ -81,6 +81,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view ultima-version > /dev/null 2>&1; then gh release delete ultima-version -y --cleanup-tag; fi
-          gh release create ultima-version minibolidos.apk --target "$GITHUB_SHA" --title "Última versión" --latest \
+          # cada versión es una publicación nueva: nunca se borra la anterior
+          gh release create "v0.1.${GITHUB_RUN_NUMBER}" minibolidos.apk --target "$GITHUB_SHA" --title "Minibólidos 0.1.${GITHUB_RUN_NUMBER}" --latest \
             --notes "APK de pruebas del commit ${GITHUB_SHA::7}. Descárgalo en el móvil y ábrelo; la primera vez Android pide permiso para instalar apps de origen desconocido."

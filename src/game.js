@@ -151,12 +151,13 @@ function makeJump([, t]) {
   const idx = pointAt(t), p = track.pts[idx];
   return { idx, x: p.x, y: p.y, ang: p.ang };
 }
-/* Sitio libre para una llave: lejos de la salida, de los saltos y de los demás objetos */
+/* Sitio libre para una llave: lejos de la salida, de los saltos, de los conos y de los demás objetos */
 function moveKey(key) {
   const n = track.pts.length;
   for (let tries = 0; tries < 40; tries++) {
     const spot = itemAt('wrench', 14 + Math.floor(Math.random() * (n - 30)), Math.random() * 84 - 42);
     if (track.jumps.some(j => mod(spot.idx - j.idx + 6, n) < 6 + JUMP.steps + 8)) continue;
+    if (track.cones.some(c => mod(spot.idx - c.idx + 2, n) < CONE.steps + 4)) continue;
     if (track.items.some(it => it !== key && Math.hypot(it.x - spot.x, it.y - spot.y) < 60)) continue;
     Object.assign(key, { x: spot.x, y: spot.y }); return;
   }
@@ -447,15 +448,16 @@ const ITEM_ART = {
 function puddle(color, r) { blob(g, 0, 0, r * .8, color); blob(g, r * .5, r * .25, r * .5, color); blob(g, -r * .5, r * .2, r * .52, color); blob(g, r * .15, -r * .5, r * .45, color); }
 function drawItem(it) { if (it.wait > 0) return; g.save(); g.translate(it.x, it.y); ITEM_ART[it.type](); g.restore(); }
 
-function follow() {
+function follow(dt) {
+  const step = 1 - .88 ** (dt * 60);               // según el tiempo, no por fotograma: igual a 60 y a 120 Hz
   const me = track.me, zoom = Math.max(.62, Math.min(1.6, vw / 1000)), portrait = vh > vw;
   const tx = me.x + me.vx * .28, ty = me.y + me.vy * .28;
-  cam.x += (tx - cam.x) * .12; cam.y += (ty - cam.y) * .12;
+  cam.x += (tx - cam.x) * step; cam.y += (ty - cam.y) * step;
   const cy = vh * (state === 'menu' ? .2 : portrait ? .42 : .5);
   return { zoom, x: vw / 2 - cam.x * zoom, y: cy - cam.y * zoom };
 }
-function render() {
-  const v = follow();
+function render(dt) {
+  const v = follow(dt);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = track.ground; g.fillRect(0, 0, vw, vh);
   g.setTransform(dpr * v.zoom, 0, 0, dpr * v.zoom, dpr * v.x, dpr * v.y);
   g.drawImage(track.img, 0, 0);
@@ -489,7 +491,8 @@ function drawHud() {
 let audio = null, engine = null, soundOn = store.get('sound') !== 'no';
 function startAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC || audio) return;
+  if (audio) { audio.resume(); return; }           // tras una llamada u otra app, el sistema lo deja suspendido
+  if (!AC) return;
   audio = new AC(); const o = audio.createOscillator(), f = audio.createBiquadFilter(), v = audio.createGain();
   o.type = 'sawtooth'; f.frequency.value = 500; v.gain.value = 0; o.connect(f).connect(v).connect(audio.destination); o.start();
   engine = { o, v };
@@ -593,6 +596,14 @@ function pause() {
   if (cup) showMenu('pauseCup', 'Pausa', 'Si sales, el campeonato se guarda y esta carrera se repite.', 'Seguir', resume);
   else showMenu('pauseSingle', 'Pausa', 'Si cambias de circuito, empieza una carrera nueva.', 'Seguir', resume);
 }
+/* Botón Atrás de Android (lo llama MainActivity). false: no hay nada que cerrar y la app puede salir */
+function goBack() {
+  if (state === 'race' && !paused) { pause(); return true; }
+  if ($('menu').hidden) return true;               // la carrera acaba de terminar: el resultado está al salir
+  if (state === 'menu' && $('leave').hidden) return false;
+  goHome(); return true;
+}
+window.goBack = goBack;
 function clearInput() { Object.assign(input, { x: 0, gas: false, brake: false }); lightPads(); }
 
 function buildTrackButtons() {
@@ -659,9 +670,10 @@ addEventListener('resize', resize);
 
 let last = performance.now(), acc = 0;
 function frame(now) {
-  acc = Math.min(acc + (now - last) / 1000, .1); last = now;
+  const dt = Math.max(0, now - last) / 1000; last = now;
+  acc = Math.min(acc + dt, .1);
   while (acc >= STEP) { if (!paused) tick(STEP); acc -= STEP; }
-  render(); engineSound(); requestAnimationFrame(frame);
+  render(dt); engineSound(); requestAnimationFrame(frame);
 }
 resize(); buildTrackButtons(); showOptions(); goHome();
 requestAnimationFrame(frame);

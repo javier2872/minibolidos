@@ -8,7 +8,7 @@ Juego de carreras arcade para móvil, visto desde arriba, al estilo de los juego
 
 ## Instalar en el móvil
 
-En **Releases → Última versión**, descarga `minibolidos.apk` y ábrelo.
+En **Releases → Latest**, descarga `minibolidos.apk` y ábrelo.
 
 ## Desarrollo
 
