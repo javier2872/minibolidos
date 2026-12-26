@@ -1,12 +1,18 @@
-"""Pruebas de Minibólidos en el navegador, sobre el juego ya montado (www/index.html).
+"""Pruebas de Minibólidos en el navegador, sobre el juego ya montado (www/).
 Uso: npm run build && python3 tests/test_game.py   (CHROME=/ruta usa un Chrome ya instalado)"""
+import functools
+import http.server
 import os
 import pathlib
 import sys
+import threading
 
 from playwright.sync_api import sync_playwright
 
-URL = (pathlib.Path(__file__).parent.parent / 'www' / 'index.html').as_uri()
+WWW = pathlib.Path(__file__).parent.parent / 'www'
+# Las pruebas ven como globales lo que exportan los módulos y el estado de la partida
+EXPOSE = """async files=>{for(const f of files){const m=await import('./'+f);for(const k of Object.keys(m))Object.defineProperty(window,k,{get:()=>m[k],configurable:true});
+  if(m.game)for(const k of Object.keys(m.game))Object.defineProperty(window,k,{get:()=>m.game[k],set:v=>{m.game[k]=v},configurable:true})}}"""
 SHOTS = os.environ.get('SHOTS')
 failed = []
 
@@ -15,6 +21,22 @@ def check(name, ok, extra=''):
     print('PASS' if ok else 'FAIL', name, extra)
     if not ok:
         failed.append(name)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def serve():
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=WWW))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return f'http://127.0.0.1:{server.server_port}/'
+
+
+def expose(page):
+    page.wait_for_function('!!window.goBack')
+    page.evaluate(EXPOSE, sorted(f.name for f in WWW.glob('*.js')))
 
 
 def shot(page, name):
@@ -232,7 +254,7 @@ def test_shop(page):
     page.tap('#shop button:nth-child(1)')
     after = page.evaluate('makeCar(0,0).tune')
     check('comprar gasta llaves y mejora el coche', page.evaluate('cup.keys===6&&cup.up[0]===1') and after['gas'] / after['drag'] > before['gas'] / before['drag'])
-    page.evaluate('buy(0);buy(0)')
+    page.evaluate('upgrade(0);upgrade(0)')
     check('sin llaves no se compra', page.evaluate('cup.keys===1&&cup.up[0]===2'))
     gains = page.evaluate("UPGRADES.map((_,i)=>{const u=[...NO_UPGRADES];u[i]=4;return JSON.stringify(makeTune(u,1))!==JSON.stringify(makeTune(NO_UPGRADES,1))})")
     check('las seis mejoras cambian algo', all(gains))
@@ -248,6 +270,7 @@ def test_saved_cup(page):
     finish_race(page)
     saved = page.evaluate('JSON.stringify(cup)')
     page.reload(wait_until='domcontentloaded')
+    expose(page)
     page.wait_for_timeout(300)
     shot(page, 'seguir')
     page.tap('#go')
@@ -260,6 +283,7 @@ def test_saved_cup(page):
 
 def test_menu(page):
     page.reload(wait_until='domcontentloaded')
+    expose(page)
     page.wait_for_timeout(300)
     check('recuerda modo y dificultad', page.evaluate('mode===1&&level===0'))
     page.tap('#modes button:nth-child(1)')
@@ -291,8 +315,10 @@ def main():
         context.add_init_script(SEED)
         page, errors, requests = context.new_page(), [], []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.on('request', lambda r: requests.append(r.url) if r.url.startswith('http') else None)
-        page.goto(URL, wait_until='domcontentloaded')
+        page.on('request', lambda r: requests.append(r.url) if r.url.startswith('http') and '//127.0.0.1' not in r.url else None)
+        url = serve()
+        page.goto(url, wait_until='domcontentloaded')
+        expose(page)
         page.wait_for_timeout(500)
         shot(page, 'menu')
         test_offline(page)

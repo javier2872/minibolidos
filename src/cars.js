@@ -1,0 +1,48 @@
+import { COLORS, KEYS_ON_TRACK, NO_UPGRADES, PHYS, THEMES } from './config.js';
+import { rules, standings } from './cup.js';
+import { game } from './state.js';
+import { itemAt, makeItems, makeJump, moveKey, pointAt, sampleTrack } from './track.js';
+import { TRACKS } from './tracks.js';
+
+/* Lo que cambia el taller. up: niveles 0 a 4 de cada mejora, en el orden de UPGRADES */
+export function makeTune([motor, gears, tyres, wheel, chassis, turbo], pace) {
+  const quick = 1 + .1 * gears;
+  return {
+    gas: PHYS.gas * pace * quick, drag: PHYS.drag * quick * (1 - .035 * motor),
+    grip: PHYS.grip * (1 + .15 * tyres), wet: 1 + .5 * tyres, grass: 2.4 * (1 - .12 * tyres),
+    steer: PHYS.steer * (1 + .05 * wheel), crash: 150 + 22 * chassis, cone: 300 * (1 - .15 * chassis),
+    spin: .9 * (1 - .12 * chassis), boost: 1.5 + .35 * turbo
+  };
+}
+const rivalPace = () => rules().pace * (game.cup ? .95 + .019 * game.cup.race : 1);   // en el campeonato los rivales también mejoran
+export function makeCar(who, slot) {
+  const n = game.track.pts.length, back = 4 + Math.floor(slot / 2) * 4, p = game.track.pts[n - back], off = slot % 2 ? 26 : -26;
+  const skill = [.9, .93, .97, .95][who];
+  return {
+    who, color: COLORS[who], human: false, x: p.x + p.nx * off, y: p.y + p.ny * off, ang: p.ang, vx: 0, vy: 0,
+    idx: n - back, prog: -back, dist: 0, spin: 0, boost: 0, safe: 0, air: 0, cone: 0, laps: 0, wreck: null, slip: 0, slipDir: 1,
+    lane: [-5, 24, -24, 10][who], done: 0, tune: makeTune(who === 0 && game.cup ? game.cup.up : NO_UPGRADES, who === 0 && game.cup ? 1 : skill * rivalPace())
+  };
+}
+export function loadTrack(id) {
+  game.trackId = id;
+  const theme = THEMES[TRACKS[id].theme];
+  game.track = { ...TRACKS[id], ...theme, pts: sampleTrack(TRACKS[id].pts), cones: [], loose: [] };
+  const list = TRACKS[id].items;
+  game.track.jumps = list.filter(i => i[0] === 'jump').map(makeJump);
+  game.track.cones = list.filter(i => i[0] === 'cones').map(([, t, side]) => ({ idx: pointAt(t), side }));
+  game.track.items = list.flatMap(makeItems);
+  for (let i = 0; game.cup && i < KEYS_ON_TRACK; i++) { const key = itemAt('wrench', 0, 0); moveKey(key); game.track.items.push(key); }
+  resetRace();
+}
+export function resetRace() {
+  // en el campeonato se sale según la clasificación; si no, tú el último
+  const grid = game.cup && game.cup.race > 0 ? standings().map(e => e.who) : [3, 2, 1, 0];
+  game.track.cars = grid.map(makeCar);
+  game.track.me = game.track.cars.find(c => c.who === 0);
+  game.track.keys = 0; game.track.loose = [];
+  for (const it of game.track.items) it.wait = 0;
+  game.clock = 0; game.lapStart = 0; game.bestLap = Infinity;
+}
+export const ranking = () => [...game.track.cars].sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.prog - a.prog);
+export const place = () => 1 + ranking().indexOf(game.track.me);

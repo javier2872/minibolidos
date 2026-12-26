@@ -2,11 +2,15 @@
 
 ## Cómo está hecho
 
-- `src/index.html`: estructura y estilos. `src/game.js`: todo el juego (canvas, sin librerías). `src/tracks.js`: los 15 circuitos.
-- `tools/build.mjs`: une todo en `www/index.html`, con la letra dentro, para jugar sin conexión.
+- `src/index.html`: estructura y estilos. El código son módulos de JavaScript sin librerías, en `src/`:
+  - Datos: `config` (constantes y precios), `tracks` (los 15 circuitos), `state` (partida en curso y ajustes guardados).
+  - Reglas, sin pantalla (se prueban con Node): `track` (geometría y objetos), `cars`, `rivals`, `physics`, `cup` (campeonato y mejoras).
+  - Pantalla: `scenery` (decorado), `render`, `menu`, `input`, `audio`, `dom`. `main` lo une todo.
+- Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`) y el aviso de final (`game.onFinish`).
+- `tools/build.mjs`: copia los módulos a `www/` y mete la letra en la página, para jugar sin conexión.
 - `tools/android.sh`: genera `android/` con Capacitor (no se guarda en git) y copia lo de `mobile/`.
 - `mobile/res/`: icono de la app (adaptable: fondo con la pista y, delante, coche y tornado).
-- `tests/test_game.py`: pruebas en el navegador sobre `www/index.html`.
+- `tests/unit/`: reglas, con Node. `tests/test_game.py`: el juego en el navegador, con azar de semilla fija.
 - `.github/workflows/android.yml`: pruebas y, si pasan, APK en Releases.
 
 ## Normas
@@ -21,10 +25,13 @@
 - El juego es propio: no usa código, gráficos ni circuitos de Super Speed (MS-DOS), que solo es la inspiración.
 - La física va a pasos fijos de 1/120 s, igual en cualquier móvil.
 - `mobile/debug.keystore` es una clave de pruebas, no un secreto. Google Play necesitará otra, guardada en los secretos.
-
 - Campeonato: 9 circuitos al azar de los 15, ordenados de menos a más difícil. Se guarda tras cada carrera y cada compra; si se sale a media carrera, esa carrera se repite.
 - Saltos: el vuelo dura siempre 0,42 s, así que para pasar el foso (100 px) hay que llegar a 238 px/s. El helicóptero deja el coche pasado el foso para que nadie se quede sin carrerilla.
 - Los saltos van en recta y con al menos 14 puntos libres tras los conos; lo comprueba `test_tracks`.
+
+- Los récords de carrera suelta y de campeonato van aparte, porque en el campeonato el coche está mejorado.
+- Botón Atrás: `MainActivity` llama a `window.goBack()`; si devuelve false, la app pasa a segundo plano.
+- Cada compilación publica su propia versión `v0.1.N`; nunca se borra la anterior.
 
 ## Pendiente
 
@@ -38,3 +45,4 @@
 - 2026-12-26: icono propio en 3D: el tornado levanta el coche sobre la pista.
 - 2026-12-26: la cruceta pasa a ser dos flechas de giro; gas y freno ya tienen sus botones.
 - 2026-12-26: 15 circuitos con saltos y conos; campeonato de 9 carreras con llaves, taller de mejoras y guardado.
+- 2026-12-26: revisión de código: récords falsos, cámara, signo º, llaves, sonido, botón Atrás y publicación; `game.js` dividido en módulos y pruebas unitarias.

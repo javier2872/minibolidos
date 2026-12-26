@@ -1,8 +1,6 @@
-'use strict';
-/* exported TRACKS */
 // Los 15 circuitos, de menos a más difícil. pts: puntos de control de la curva (mundo de 2200 x 1500).
 // items: [tipo, fracción de vuelta, desplazamiento lateral]; en «cones», el lado que se estrecha (-1, 1 o 0 = los dos).
-const TRACKS = [
+export const TRACKS = [
   { name: 'La Dehesa', theme: 'dehesa',
     pts: [[600,1290],[1200,1310],[1800,1260],[2010,1000],[1760,760],[1960,460],[1720,210],[1290,240],[1130,580],[800,680],[680,330],[370,210],[190,560],[330,880],[220,1160]],
     items: [['cones', 0.064, 1], ['mud', 0.269, -18], ['oil', 0.366, 24], ['star', 0.639, -18], ['star', 0.69, 24], ['water', 0.782, -24], ['tornado', 0.832, 0]] },

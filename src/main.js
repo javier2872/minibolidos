@@ -1,0 +1,26 @@
+import { engineSound } from './audio.js';
+import { STEP } from './config.js';
+import { humanControl, input, lightPads } from './input.js';
+import { buildTrackButtons, finish, goBack, goHome, pause, showOptions } from './menu.js';
+import { tick } from './physics.js';
+import { render, resize } from './render.js';
+import { game } from './state.js';
+
+window.goBack = goBack;
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+const KEYS = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['gas', true], ArrowDown: ['brake', true] };
+addEventListener('keydown', e => { const k = KEYS[e.key]; if (k && game.state === 'race') { e.preventDefault(); input[k[0]] = k[1]; lightPads(); } if (e.key === 'Escape') pause(); });
+addEventListener('keyup', e => { const k = KEYS[e.key]; if (k && input[k[0]] === k[1]) { input[k[0]] = k[0] === 'x' ? 0 : false; lightPads(); } });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('resize', resize);
+
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = Math.max(0, now - last) / 1000; last = now;
+  acc = Math.min(acc + dt, .1);
+  while (acc >= STEP) { if (!game.paused) tick(STEP); acc -= STEP; }
+  render(dt); engineSound(); requestAnimationFrame(frame);
+}
+game.control = humanControl; game.onFinish = finish;
+resize(); buildTrackButtons(); showOptions(); goHome();
+requestAnimationFrame(frame);

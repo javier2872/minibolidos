@@ -1,0 +1,22 @@
+import { TRACKS } from './tracks.js';
+
+export const store = {
+  get(k) { try { return localStorage.getItem('minibolidos-' + k); } catch { return null; } }, // almacenamiento bloqueado: se juega sin guardar
+  set(k, v) { try { localStorage.setItem('minibolidos-' + k, v); } catch { /* igual: no es imprescindible */ } }
+};
+export const saved = (k, max, def) => { const v = store.get(k); return v === null ? def : Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)); };
+export const game = {
+  trackId: saved('track', TRACKS.length - 1, 0),
+  mode: saved('mode', 1, 0),
+  level: saved('level', 2, 1),
+  cup: null,
+  control: null,
+  onFinish: null,
+  track: null,
+  state: 'menu',
+  clock: 0,
+  count: 0,
+  lapStart: 0,
+  bestLap: Infinity,
+  paused: false
+};

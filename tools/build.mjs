@@ -1,5 +1,5 @@
-// Monta www/index.html: un solo archivo con el código y la letra dentro, para jugar sin conexión.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Monta www/: la página con la letra dentro y los módulos de src/ tal cual, para jugar sin conexión.
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const FONT = 'node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2';
 
@@ -13,9 +13,9 @@ const font = readFileSync(FONT).toString('base64');
 const face = `<style>@font-face{unicode-range:U+20-B9,U+BB-FF;font-family:"Jersey 10";src:url(data:font/woff2;base64,${font}) format("woff2")}</style>`;
 let html = readFileSync('src/index.html', 'utf8');
 html = swap(html, /<link rel="stylesheet" href="https:\/\/fonts[^>]*>/, face);
-for (const file of ['tracks.js', 'game.js']) {
-  html = swap(html, new RegExp(`<script src="${file}"></script>`), `<script>\n${readFileSync(`src/${file}`, 'utf8')}</script>`);
-}
-mkdirSync('www', { recursive: true });
+const modules = readdirSync('src').filter(f => f.endsWith('.js'));
+rmSync('www', { recursive: true, force: true });
+mkdirSync('www');
+for (const file of modules) copyFileSync(`src/${file}`, `www/${file}`);
 writeFileSync('www/index.html', html);
-console.log(`www/index.html: ${(html.length / 1024).toFixed(0)} KB`);
+console.log(`www/: index.html y ${modules.length} módulos`);

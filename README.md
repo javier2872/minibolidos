@@ -16,8 +16,9 @@ Necesita Node 24 y Python 3.
 
 ```bash
 npm ci
-npm run build    # monta www/index.html
+npm run build      # monta www/
 npm run lint
+npm run test:unit  # reglas del juego, sin navegador
 pip install -r tests/requirements.txt && python3 -m playwright install chromium
 npm test
 ```

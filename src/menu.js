@@ -1,0 +1,107 @@
+import { engineSound, soundOn, startAudio, toggleSound } from './audio.js';
+import { loadTrack, place, ranking, resetRace } from './cars.js';
+import { COLORS, COSTS, CUP_RACES, H, KEYS_BONUS, LAPS, LEVELS, MODES, NAMES, THEMES, UPGRADES, W } from './config.js';
+import { award, loadCup, newCup, rules, saveCup, standings, upgrade } from './cup.js';
+import { $ } from './dom.js';
+import { clearInput } from './input.js';
+import { fmt, lookAtMe } from './render.js';
+import { game, saved, store } from './state.js';
+import { sampleTrack } from './track.js';
+import { TRACKS } from './tracks.js';
+
+/* Qué partes del panel se ven en cada pantalla */
+const PARTS = ['tracks', 'modes', 'levels', 'table', 'shop', 'prefs', 'restart', 'leave'];
+const SCREENS = {
+  single: ['tracks', 'modes', 'levels', 'prefs'], cup: ['modes', 'levels', 'prefs'], cupSaved: ['modes', 'restart', 'prefs'],
+  table: ['table', 'leave'], shop: ['shop', 'leave'], pauseSingle: ['tracks', 'leave', 'prefs'], pauseCup: ['leave', 'prefs']
+};
+let onGo = null;
+function showMenu(screen, title, info, go, action) {
+  $('title').textContent = title; $('info').textContent = info; $('go').textContent = go; onGo = action;
+  for (const id of PARTS) $(id).hidden = !SCREENS[screen].includes(id);
+  $('menu').hidden = false; $('menu').scrollTop = 0; $('pads').hidden = $('hud').hidden = true; $('msg').textContent = '';
+}
+export function goHome() {
+  game.paused = false; game.cup = null; game.state = 'menu'; clearInput(); loadTrack(saved('track', TRACKS.length - 1, 0)); lookAtMe(); markTrack();
+  if (game.mode === 0) { showMenu('single', 'Minibólidos', `${LAPS} vueltas contra tres rivales. Desliza para ver los ${TRACKS.length} circuitos.`, 'Correr', startRace); return; }
+  const old = loadCup();
+  if (old) showMenu('cupSaved', 'Minibólidos', `Tienes un campeonato a medias en nivel ${LEVELS[old.level].name.toLowerCase()}, con ${old.points[0]} puntos.`, `Seguir: carrera ${old.race + 1} de ${CUP_RACES}`, () => { game.cup = old; showShop(); });
+  else showMenu('cup', 'Minibólidos', `${CUP_RACES} circuitos al azar de los ${TRACKS.length}. Recoge llaves en la pista y mejora el coche entre carreras.`, 'Empezar campeonato', () => { game.cup = newCup(); saveCup(); startRace(); });
+}
+export function startRace() {
+  if (game.cup) loadTrack(game.cup.order[game.cup.race]); else resetRace();
+  game.track.me.human = true; game.state = 'race'; game.count = 3; lookAtMe(); openTrack();
+}
+function resume() { game.paused = false; openTrack(); }
+function openTrack() { $('menu').hidden = true; $('pads').hidden = $('hud').hidden = false; }
+export function finish() {
+  const key = (game.cup ? 'cuplap' : 'lap') + game.trackId,   // el coche mejorado del campeonato tiene sus propios récords
+     old = Number(store.get(key)) || Infinity, pos = place();
+  if (game.bestLap < old) store.set(key, game.bestLap);
+  if (game.cup) award(pos, ranking());
+  game.track.me.human = false; clearInput(); game.state = 'over';
+  const record = game.bestLap < old ? 'Es tu nuevo récord.' : `Tu récord es ${fmt(old)}.`;
+  setTimeout(game.cup ? showCup : showResult, 1200, pos, `Mejor vuelta ${fmt(game.bestLap)}. ${record}`);
+}
+const headline = pos => pos === 1 ? '¡Ganaste!' : `Has quedado ${pos}º`;
+function showResult(pos, times) { showMenu('single', headline(pos), `Tiempo ${fmt(game.track.me.done)}. ${times}`, 'Otra carrera', startRace); }
+function showCup(pos, times) {
+  const order = standings(), final = 1 + order.findIndex(e => e.who === 0);
+  $('table').innerHTML = order.map((e, i) => `<li class="${e.who ? '' : 'me'}" style="--c:${COLORS[e.who]}">${i + 1}º <i></i>${NAMES[e.who]}<b>${e.pts} pt</b><small>+${e.last}</small></li>`).join('');
+  if (game.cup.race === CUP_RACES) { showMenu('table', final === 1 ? '¡Campeón!' : `${final}º en la final`, `Campeonato en nivel ${rules().name.toLowerCase()} terminado. ${times}`, 'Nuevo campeonato', goHome); return; }
+  showMenu('table', headline(pos), `Carrera ${game.cup.race} de ${CUP_RACES}. Llaves: ${game.track.keys} de la pista y ${KEYS_BONUS[pos - 1]} por tu puesto.`, 'Ir al taller', showShop);
+}
+export function showShop() {
+  $('shop').innerHTML = UPGRADES.map(([name, what], i) => {
+    const n = game.cup.up[i], cost = COSTS[n], pips = COSTS.map((_, k) => `<u class="${k < n ? 'on' : ''}"></u>`).join('');
+    return `<button data-i="${i}" ${cost <= game.cup.keys ? '' : 'disabled'}><span>${name}<small>${what}</small></span><em>${pips}</em><b>${cost ? `${cost} llaves` : 'Al máximo'}</b></button>`;
+  }).join('');
+  showMenu('shop', 'Taller', `Tienes ${game.cup.keys} llaves. Carrera ${game.cup.race + 1} de ${CUP_RACES}.`, `Correr en ${TRACKS[game.cup.order[game.cup.race]].name}`, startRace);
+}
+function buy(i) { if (upgrade(i)) showShop(); }
+export function pause() {
+  if (game.state !== 'race' || game.paused) return;
+  game.paused = true; clearInput(); engineSound();
+  if (game.cup) showMenu('pauseCup', 'Pausa', 'Si sales, el campeonato se guarda y esta carrera se repite.', 'Seguir', resume);
+  else showMenu('pauseSingle', 'Pausa', 'Si cambias de circuito, empieza una carrera nueva.', 'Seguir', resume);
+}
+/* Botón Atrás de Android (lo llama MainActivity). false: no hay nada que cerrar y la app puede salir */
+export function goBack() {
+  if (game.state === 'race' && !game.paused) { pause(); return true; }
+  if ($('menu').hidden) return true;               // la carrera acaba de terminar: el resultado está al salir
+  if (game.state === 'menu' && $('leave').hidden) return false;
+  goHome(); return true;
+}
+
+export function buildTrackButtons() {
+  $('tracks').innerHTML = TRACKS.map((t, i) => `<button style="--c:${THEMES[t.theme].ground}" data-i="${i}" aria-pressed="${i === game.trackId}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${sampleTrack(t.pts).map(p => p.x.toFixed() + ',' + p.y.toFixed()).join(' ')}" fill="none" stroke="#1b1420" stroke-width="110" stroke-linejoin="round"/></svg>${t.name}</button>`).join('');
+}
+function markTrack() { [...$('tracks').children].forEach((b, i) => b.setAttribute('aria-pressed', i === game.trackId)); }
+$('tracks').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  store.set('track', b.dataset.i); goHome();
+});
+function segment(id, labels, current, pick) {
+  $(id).innerHTML = labels.map((l, i) => `<button class="seg" data-i="${i}" aria-pressed="${i === current}">${l}</button>`).join('');
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of $(id).children) x.setAttribute('aria-pressed', x === b);
+    pick(Number(b.dataset.i));
+  });
+}
+segment('modes', MODES, game.mode, i => { game.mode = i; store.set('mode', i); goHome(); });
+segment('levels', LEVELS.map(l => l.name), game.level, i => { game.level = i; store.set('level', i); });
+$('quit').addEventListener('click', goHome);
+$('go').addEventListener('click', () => { startAudio(); onGo(); });
+$('shop').addEventListener('click', e => { const b = e.target.closest('button'); if (b) buy(Number(b.dataset.i)); });
+$('restart').addEventListener('click', () => { store.set('cup', ''); goHome(); });
+$('pause').addEventListener('click', pause);
+
+export function showOptions() {
+  const right = store.get('side') === 'right' || $('pads').classList.contains('swap');
+  $('pads').classList.toggle('swap', right);
+  $('swap').textContent = `Flechas: ${right ? 'derecha' : 'izquierda'}`;
+  $('sound').textContent = `Sonido: ${soundOn ? 'sí' : 'no'}`; $('sound').setAttribute('aria-pressed', soundOn);
+}
+$('swap').addEventListener('click', () => { store.set('side', $('pads').classList.toggle('swap') ? 'right' : 'left'); showOptions(); });
+$('sound').addEventListener('click', () => { toggleSound(); showOptions(); });
