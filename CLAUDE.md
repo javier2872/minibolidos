@@ -5,6 +5,7 @@
 - `src/index.html`: estructura y estilos. `src/game.js`: todo el juego (canvas, sin librerías).
 - `tools/build.mjs`: une todo en `www/index.html`, con la letra dentro, para jugar sin conexión.
 - `tools/android.sh`: genera `android/` con Capacitor (no se guarda en git) y copia lo de `mobile/`.
+- `mobile/res/`: icono de la app (adaptable: fondo con la pista y, delante, coche y tornado).
 - `tests/test_game.py`: pruebas en el navegador sobre `www/index.html`.
 - `.github/workflows/android.yml`: pruebas y, si pasan, APK en Releases.
 
@@ -30,3 +31,4 @@
 ## Historial
 
 - 2026-12-26: primera versión: tres circuitos, choques con helicóptero, campeonato, dificultad y compilación del APK.
+- 2026-12-26: icono propio en 3D: el tornado levanta el coche sobre la pista.
