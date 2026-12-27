@@ -2,7 +2,7 @@
 
 Juego de carreras arcade para móvil, visto desde arriba, al estilo de los juegos de PC de los 90. Código, circuitos y gráficos propios.
 
-- 17 circuitos, uno con puentes y túneles y otro de noche con faros, tres rivales y tres niveles de dificultad
+- 19 circuitos, uno con puentes y túneles y tres de noche (a oscuras, con luna llena y con farolas), tres rivales y tres niveles de dificultad
 - Carrera suelta, campeonato de 9 circuitos al azar con taller de mejoras, o eliminación: solo pasa el primero
 - Podio al terminar, y lágrimas si quedas cuarto
 - Saltos, agujeros, conos, aceite, charcos, barro, tornados, turbos y un helicóptero que repone el coche tras un choque

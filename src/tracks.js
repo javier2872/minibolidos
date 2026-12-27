@@ -1,4 +1,4 @@
-// Los 17 circuitos. Los 15 primeros van de menos a más difícil; los dos últimos son los especiales: puentes y túneles, y noche.
+// Los 19 circuitos. Los 15 primeros van de menos a más difícil; los cuatro últimos son los especiales: puentes y túneles, y tres de noche.
 // pts: puntos de control de la curva (mundo de 2200 x 1500).
 // items: [tipo, fracción de vuelta, valor]. El valor es el desplazamiento lateral; en «cones», el lado que se estrecha (-1, 1 o 0 = los dos);
 // en «tunnel» y «deck» (tablero sobre el río), el largo en puntos de pista. «bridge» es el paso por encima del cruce.
@@ -53,5 +53,11 @@ export const TRACKS = [
     items: [['star', 0.094, 24], ['tunnel', 0.171, 8], ['bridge', 0.275, 0], ['deck', 0.388, 10], ['mud', 0.46, -18], ['tunnel', 0.496, 10], ['hole', 0.568, -24], ['deck', 0.604, 10], ['star', 0.701, -24], ['oil', 0.902, -24]] },
   { name: 'Medianoche', theme: 'noche',
     pts: [[620,1290],[1100,1310],[1600,1290],[1960,1130],[1930,800],[1600,640],[1850,360],[1540,200],[1200,330],[960,640],[660,470],[380,230],[200,520],[420,820],[260,1130]],
-    items: [['hole', 0.072, -24], ['star', 0.118, 24], ['water', 0.283, -24], ['star', 0.324, 18], ['oil', 0.452, 24], ['star', 0.589, -24], ['tornado', 0.696, 0], ['hole', 0.771, 24]] }
+    items: [['hole', 0.072, -24], ['star', 0.118, 24], ['water', 0.283, -24], ['star', 0.324, 18], ['oil', 0.452, 24], ['star', 0.589, -24], ['tornado', 0.696, 0], ['hole', 0.771, 24]] },
+  { name: 'Luna Llena', theme: 'luna',
+    pts: [[1938,773],[1985,442],[1599,333],[1158,480],[974,496],[590,298],[484,569],[252,715],[261,942],[825,977],[786,1315],[1359,1261],[1625,1092],[1991,1098]],
+    items: [['star', 0.084, 24], ['star', 0.165, 18], ['star', 0.246, -24], ['tornado', 0.289, 0], ['water', 0.385, -24], ['hole', 0.476, 24], ['oil', 0.538, -24], ['jump', 0.806, 0], ['water', 0.883, 24]] },
+  { name: 'Las Farolas', theme: 'farolas',
+    pts: [[368,920],[336,627],[787,541],[931,377],[1192,185],[1650,185],[2006,418],[1728,808],[1928,1060],[1674,1190],[1134,1006],[798,1233],[348,1268]],
+    items: [['jump', 0.328, 0], ['hole', 0.4, -24], ['oil', 0.481, 24], ['star', 0.529, -24], ['cones', 0.567, 1], ['star', 0.797, 24], ['hole', 0.84, -24], ['mud', 0.897, -18]] }
 ];

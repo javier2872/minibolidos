@@ -207,8 +207,8 @@ def test_tracks(page):
       for(const j of track.jumps){let turn=0;for(let k=-14;k<14;k++)turn=Math.max(turn,Math.abs(angDiff(track.pts[mod(j.idx+k,n)].ang,j.ang)));if(turn>.4)out.push(t.name+': salto en curva');
         for(const c of track.cones)if(mod(j.idx-c.idx,n)<CONE.steps+14)out.push(t.name+': conos pegados al salto')}
       if(track.pts.some(p=>p.x<110||p.x>W-110||p.y<110||p.y>H-110))out.push(t.name+': se sale del mapa');return out})""")
-    check('17 circuitos: saltos en recta y lejos de los conos', page.evaluate('TRACKS.length===17') and not bad, bad)
-    check('nombres distintos', page.evaluate('new Set(TRACKS.map(t=>t.name)).size===17'))
+    check('19 circuitos: saltos en recta y lejos de los conos', page.evaluate('TRACKS.length===19') and not bad, bad)
+    check('nombres distintos', page.evaluate('new Set(TRACKS.map(t=>t.name)).size===19'))
 
 
 END_AT = """pos=>{seed(2);loadTrack(0);startRace();count=0;clock=60;bestLap=20;const o=[3,2,1].slice(0,pos-1).concat(0,[3,2,1].slice(pos-1));track.cars.forEach(c=>{c.done=50+o.indexOf(c.who)});finish()}"""
@@ -259,6 +259,24 @@ DARK = """()=>{const v=$('view'),c=document.createElement('canvas');c.width=v.wi
   const a=track.me.ang,cx=innerWidth/2,cy=innerHeight*.42;return {ahead:at(cx+60*Math.cos(a),cy+60*Math.sin(a)),behind:at(cx-90*Math.cos(a),cy-90*Math.sin(a))}}"""
 
 
+NIGHT = """name=>{goHome();loadTrack(TRACKS.findIndex(t=>t.name===name));state='race';count=0;paused=true;$('menu').hidden=true;track.cars=[track.me];track.items=[];lookAtMe()}"""
+LAMP = """()=>{const v=$('view'),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const g=c.getContext('2d');g.drawImage(v,0,0);const n=track.pts.length,z=Math.max(.62,Math.min(1.6,innerWidth/1000));
+  const at=i=>{const p=track.pts[mod(i,n)],s=(Math.round(mod(i,n)/11)%2?1:-1)*20,x=innerWidth/2+(p.x+p.nx*s-cam.x)*z,y=innerHeight*.42+(p.y+p.ny*s-cam.y)*z,d=g.getImageData(x*2-5,y*2-5,10,10).data;let t=0;for(let q=0;q<d.length;q+=4)t+=d[q]+d[q+1]+d[q+2];return t/(d.length/4)};
+  return {lamp:at(44),between:at(49.5|0)}}"""
+
+
+def night_light(page, name):
+    page.evaluate(NIGHT, name)
+    page.wait_for_timeout(300)
+    light = page.evaluate(DARK)
+    if name == 'Las Farolas':
+        page.evaluate("(()=>{const p=track.pts[47];cam.x=p.x;cam.y=p.y;track.me.x=p.x;track.me.y=p.y+400;track.me.wreck={t:0,x:-999,y:-999};})()")
+        page.evaluate("(()=>{const p=track.pts[47];track.me.x=p.x;track.me.y=p.y})()")
+        page.wait_for_timeout(900)
+        light.update(page.evaluate(LAMP))
+    return light
+
+
 def test_covers_and_night(page):
     for i, kind in enumerate(page.evaluate('(()=>{loadTrack(15);return track.covers.map(c=>c.type)})()')):
         page.evaluate(COVERED, i)
@@ -267,10 +285,10 @@ def test_covers_and_night(page):
         page.wait_for_timeout(2000)
         late = page.evaluate(f'track.covers[{i}].alpha')
         check(f'{kind}: tapa el coche y a los segundos se transparenta', early > .95 and late < .4, [round(early, 2), round(late, 2)])
-    page.evaluate("""()=>{goHome();loadTrack(16);state='race';count=0;paused=true;$('menu').hidden=true;track.cars=[track.me];track.items=[];lookAtMe()}""")
-    page.wait_for_timeout(300)
-    light = page.evaluate(DARK)
+    light, moon, lamps = (night_light(page, name) for name in ('Medianoche', 'Luna Llena', 'Las Farolas'))
     check('de noche solo se ve lo que alumbran los faros', light['ahead'] > 2 * light['behind'], light)
+    check('con luna llena se intuye toda la pista, y los faros aún se notan', light['behind'] * 1.4 < moon['behind'] < moon['ahead'], moon)
+    check('las farolas alumbran su tramo', lamps['lamp'] > 1.8 * lamps['between'], lamps)
     page.evaluate('paused=false;goHome()')
 
 
@@ -285,7 +303,7 @@ def test_cup(page):
     page.tap('#levels button:nth-child(1)')
     page.evaluate("seed(11);$('go').click()")
     order = page.evaluate('cup.order')
-    check('9 circuitos distintos de los 17', len(set(order)) == 9 and all(0 <= i < 17 for i in order), order)
+    check('9 circuitos distintos de los 19', len(set(order)) == 9 and all(0 <= i < 19 for i in order), order)
     check('hay llaves en la pista', page.evaluate("track.items.filter(i=>i.type==='wrench').length===4"))
     page.evaluate("paused=true;count=0;(()=>{const k=track.items.find(i=>i.type==='wrench');track.me.x=k.x;track.me.y=k.y;track.me.idx=k.idx;touchItems(track.me)})()")
     check('coger una llave la suma', page.evaluate('track.keys>=1'))

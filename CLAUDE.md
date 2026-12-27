@@ -3,7 +3,7 @@
 ## Cómo está hecho
 
 - `src/index.html`: estructura y estilos. El código son módulos de JavaScript sin librerías, en `src/`:
-  - Datos: `config` (constantes y precios), `tracks` (los 17 circuitos), `state` (partida en curso y ajustes guardados).
+  - Datos: `config` (constantes y precios), `tracks` (los 19 circuitos), `state` (partida en curso y ajustes guardados).
   - Reglas, sin pantalla (se prueban con Node): `track` (geometría y objetos), `cars`, `rivals`, `physics`, `cup` (campeonato y mejoras), `elimination`.
   - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `podium`, `render`, `menu`, `input`, `audio`, `dom`. `main` lo une todo.
 - Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`) y el aviso de final (`game.onFinish`).
@@ -25,7 +25,7 @@
 - El juego es propio: no usa código, gráficos ni circuitos de Super Speed (MS-DOS), que solo es la inspiración.
 - La física va a pasos fijos de 1/120 s, igual en cualquier móvil.
 - `mobile/debug.keystore` es una clave de pruebas, no un secreto. Google Play necesitará otra, guardada en los secretos.
-- Campeonato: 9 circuitos al azar de los 17, ordenados de menos a más difícil. Se guarda tras cada carrera y cada compra; si se sale a media carrera, esa carrera se repite.
+- Campeonato: 9 circuitos al azar de los 19, ordenados de menos a más difícil. Se guarda tras cada carrera y cada compra; si se sale a media carrera, esa carrera se repite.
 - Saltos: el vuelo dura siempre 0,42 s, así que para pasar el foso (100 px) hay que llegar a 238 px/s. El helicóptero deja el coche pasado el foso para que nadie se quede sin carrerilla.
 - Los saltos van en recta y con al menos 14 puntos libres tras los conos; lo comprueba `test_tracks`.
 - Los récords de carrera suelta, campeonato y eliminación van aparte, porque en el campeonato el coche está mejorado.
@@ -34,6 +34,7 @@
 
 - Eliminación: solo pasa el primero. Se suman tantos obstáculos como circuitos superados, mientras quepan. Se guarda entre circuitos; salir en plena carrera es quedar eliminado.
 - Puentes: dos cosas solo se tocan si están cerca también a lo largo de la pista (`sameLevel`); así el puente y lo de abajo no se mezclan. Túneles y puentes se transparentan a los 1,5 s de estar debajo.
+- Noche: cada paisaje nocturno dice su oscuridad y, si las hay, cada cuánto van las farolas (`THEMES`, campo `night`).
 - Los agujeros van en el exterior de las curvas y los rivales deben poder esquivarlos; lo comprueban las pruebas.
 
 ## Pendiente
@@ -50,3 +51,4 @@
 - 2026-12-26: 15 circuitos con saltos y conos; campeonato de 9 carreras con llaves, taller de mejoras y guardado.
 - 2026-12-26: revisión de código: récords falsos, cámara, signo º, llaves, sonido, botón Atrás y publicación; `game.js` dividido en módulos y pruebas unitarias.
 - 2026-12-26: podio y llanto al terminar, modo eliminación, agujeros, circuito con puentes y túneles (El Nudo) y circuito de noche (Medianoche).
+- 2026-12-26: dos circuitos nocturnos más: Luna Llena y Las Farolas.

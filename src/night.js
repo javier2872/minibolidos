@@ -1,3 +1,4 @@
+import { HALF, JUMP, mod } from './config.js';
 import { waiting } from './physics.js';
 import { game } from './state.js';
 import { covering } from './track.js';
@@ -22,19 +23,39 @@ function lightCar(car) {
   hole(car.x, car.y, 62, .75);
   d.save(); d.translate(car.x, car.y); d.rotate(car.ang); d.drawImage(beam, 16, -REACH / 2); d.restore();
 }
+/* Farolas alternas a los dos lados, cada `lamps` puntos de pista, salvo sobre los fosos */
+function lampPosts() {
+  const t = game.track, n = t.pts.length, posts = [];
+  for (let i = 0; t.night.lamps && i < n; i += t.night.lamps) {
+    if (t.jumps.some(j => mod(i - j.idx + 2, n) < JUMP.steps + 4)) continue;
+    posts.push({ ...t.pts[i], side: posts.length % 2 ? 1 : -1 });
+  }
+  return posts;
+}
+const beside = (p, off) => ({ x: p.x + p.nx * off * p.side, y: p.y + p.ny * off * p.side });
+function drawPost(g, p) {
+  const foot = beside(p, HALF + 32), lamp = beside(p, HALF + 8);
+  g.save(); g.strokeStyle = '#8d8698'; g.lineWidth = 5; g.beginPath(); g.moveTo(foot.x, foot.y); g.lineTo(lamp.x, lamp.y); g.stroke();
+  g.shadowBlur = 22; g.shadowColor = '#ffd978'; g.fillStyle = '#fff2c0'; g.beginPath(); g.arc(lamp.x, lamp.y, 7, 0, 7); g.fill(); g.restore();
+}
 const SHINES = { star: 48, wrench: 44, tornado: 40 };
-/* Oscuridad sobre toda la pista, con huecos donde alumbran los faros */
+/* Todo lo que alumbra además de los faros: objetos que brillan, explosiones y farolas */
+function lightThings(posts) {
+  for (const p of posts) { const c = beside(p, HALF * .6); hole(c.x, c.y, 125, .82); }
+  for (const it of game.track.items) if (SHINES[it.type] && it.wait <= 0) hole(it.x, it.y, SHINES[it.type], .7);
+  for (const c of game.track.cars) if (c.wreck) hole(c.wreck.x, c.wreck.y, 170, Math.max(0, .95 - c.wreck.t * .5));
+}
+/* Oscuridad sobre toda la pista, con huecos donde hay luz */
 export function drawNight(g, view, w, h, dpr) {
   const sw = Math.ceil(w * SCALE), sh = Math.ceil(h * SCALE);
   if (shade.width !== sw || shade.height !== sh) { shade.width = sw; shade.height = sh; }
-  d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'copy'; d.fillStyle = 'rgba(8,10,34,.87)'; d.fillRect(0, 0, sw, sh);
+  d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'copy'; d.fillStyle = `rgba(8,10,34,${game.track.night.dark})`; d.fillRect(0, 0, sw, sh);
   d.globalCompositeOperation = 'destination-out';
   d.setTransform(view.zoom * SCALE, 0, 0, view.zoom * SCALE, view.x * SCALE, view.y * SCALE);
-  const cars = game.track.cars.filter(c => !waiting(c) && !covering(c.idx));
-  cars.forEach(lightCar);
-  for (const it of game.track.items) if (SHINES[it.type] && it.wait <= 0) hole(it.x, it.y, SHINES[it.type], .7);
-  for (const c of game.track.cars) if (c.wreck) hole(c.wreck.x, c.wreck.y, 170, Math.max(0, .95 - c.wreck.t * .5));
+  const posts = lampPosts(), cars = game.track.cars.filter(c => !waiting(c) && !covering(c.idx));
+  cars.forEach(lightCar); lightThings(posts);
   g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.drawImage(shade, 0, 0, w, h); g.restore();
+  for (const p of posts) drawPost(g, p);
   for (const c of cars) drawLamps(g, c);
 }
 function drawLamps(g, car) {

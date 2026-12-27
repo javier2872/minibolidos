@@ -9,7 +9,9 @@ export const THEMES = {
   otono: { ground: '#b98f35', dark: '#a67d28', road: '#57505a', pit: '#2b2118', prop: 'maple' },
   volcan: { ground: '#7a4038', dark: '#64312c', road: '#4a4650', pit: '#ff6a1a', prop: 'rock' },
   valle: { ground: '#7fa04e', dark: '#6f8f42', road: '#5a5560', pit: '#2b6fb5', prop: 'tree', river: '#3d8fd6' },
-  noche: { ground: '#3d5a48', dark: '#34503f', road: '#55515c', pit: '#101426', prop: 'pine', night: true }
+  noche: { ground: '#3d5a48', dark: '#34503f', road: '#55515c', pit: '#101426', prop: 'pine', night: { dark: .87 } },
+  luna: { ground: '#8fb0e6', dark: '#7a9ad2', road: '#6a6470', pit: '#1f6ec4', prop: 'palm', night: { dark: .62 } },
+  farolas: { ground: '#5d7a4a', dark: '#516c40', road: '#55515c', pit: '#101426', prop: 'maple', night: { dark: .85, lamps: 11 } }
 };
 export const CRASH = { drop: 2.3, end: 3.6 };   // segundo en que el helicóptero suelta el coche y fin del vuelo
 export const JUMP = { gap: 100, steps: 5, air: .42, ramp: 46 };   // ancho del foso (px y puntos de pista) y segundos de vuelo: hay que ir a gap / air = 238 px/s
