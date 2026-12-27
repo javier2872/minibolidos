@@ -12,6 +12,10 @@ const font = readFileSync(FONT).toString('base64');
 // la letra no trae un «º» de verdad (pinta una «o»): ese signo se deja a la letra del sistema
 const face = `<style>@font-face{unicode-range:U+20-B9,U+BB-FF;font-family:"Jersey 10";src:url(data:font/woff2;base64,${font}) format("woff2")}</style>`;
 let html = readFileSync('src/index.html', 'utf8');
+// solo se ejecuta y se carga lo que trae la app. Dentro de <head> y no en una cabecera: el puente de
+// Capacitor en un WebView antiguo se escribe justo antes, y así no le afecta
+const CSP = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
+html = swap(html, /<meta charset="utf-8">/, `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">`);
 html = swap(html, /<link rel="stylesheet" href="https:\/\/fonts[^>]*>/, face);
 const modules = readdirSync('src').filter(f => f.endsWith('.js'));
 rmSync('www', { recursive: true, force: true });

@@ -15,6 +15,7 @@ export const game = {
   scene: null,      // podio o llanto tras la carrera
   control: null,
   onFinish: null,
+  onBeep() {},      // sonido de lo que pasa en la carrera: tono, duración
   track: null,
   state: 'menu',
   clock: 0,

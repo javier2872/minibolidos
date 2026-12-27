@@ -1,4 +1,4 @@
-import { audio, engineSound, startAudio } from './audio.js';
+import { audio, beep, engineSound, startAudio } from './audio.js';
 import { STEP } from './config.js';
 import { humanControl, input, lightPads } from './input.js';
 import { buildTrackButtons, finish, goBack, goHome, pause, showOptions } from './menu.js';
@@ -10,7 +10,7 @@ import { game } from './state.js';
 window.goBack = goBack;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 const KEYS = { ArrowLeft: ['x', -1], ArrowRight: ['x', 1], ArrowUp: ['gas', true], ArrowDown: ['brake', true] };
-addEventListener('keydown', e => { const k = KEYS[e.key]; if (k && game.state === 'race') { e.preventDefault(); input[k[0]] = k[1]; lightPads(); } if (e.key === 'Escape') pause(); });
+addEventListener('keydown', e => { const k = KEYS[e.key]; if (k && game.state === 'race' && !game.paused) { e.preventDefault(); input[k[0]] = k[1]; lightPads(); } if (e.key === 'Escape') pause(); });
 addEventListener('keyup', e => { const k = KEYS[e.key]; if (k && input[k[0]] === k[1]) { input[k[0]] = k[0] === 'x' ? 0 : false; lightPads(); } });
 addEventListener('pointerup', startAudio, { once: true });   // el navegador no deja sonar nada hasta el primer toque
 addEventListener('contextmenu', e => e.preventDefault());
@@ -23,6 +23,6 @@ function frame(now) {
   while (acc >= STEP) { if (!game.paused) tick(STEP); acc -= STEP; }
   render(dt); engineSound(); playMusic(audio); requestAnimationFrame(frame);
 }
-game.control = humanControl; game.onFinish = finish;
+game.control = humanControl; game.onFinish = finish; game.onBeep = beep;
 resize(); buildTrackButtons(); showOptions(); goHome();
 requestAnimationFrame(frame);

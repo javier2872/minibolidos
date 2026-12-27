@@ -1,7 +1,7 @@
 package com.javier2872.minibolidos;
 
 // Pantalla principal de Android: juego a pantalla completa, sin las barras del sistema.
-// La copia .github/workflows/android.yml sobre la que genera Capacitor.
+// La copia tools/android.sh sobre la que genera Capacitor.
 
 import android.os.Build;
 import android.os.Bundle;

@@ -1,4 +1,3 @@
-import { beep } from './audio.js';
 import { CONE, CRASH, EDGE, HALF, JUMP, LAPS, PHYS, RADIUS, mod } from './config.js';
 import { aiControl, slipUp } from './rivals.js';
 import { game } from './state.js';
@@ -51,12 +50,12 @@ function crash(car, fall) {
   const steps = stepsPastJump(car), idx = mod(car.idx + steps, game.track.pts.length), p = game.track.pts[idx];
   car.wreck = { t: 0, x: car.x, y: car.y, ang: car.ang, fall };
   Object.assign(car, { idx, prog: car.prog + steps, x: p.x, y: p.y, ang: p.ang, vx: 0, vy: 0, spin: 0, boost: 0, air: 0, cone: 0, dist: 0, safe: CRASH.drop + 1.5 });
-  if (car.human) beep(70, .6);
+  if (car.human) game.onBeep(70, .6);
 }
 function rescue(car, dt) {
   if (!car.wreck) return;
   const before = car.wreck.t; car.wreck.t += dt;
-  if (car.human && Math.floor(before * 9) !== Math.floor(car.wreck.t * 9)) beep(55, .06);
+  if (car.human && Math.floor(before * 9) !== Math.floor(car.wreck.t * 9)) game.onBeep(55, .06);
   if (car.wreck.t >= CRASH.end) car.wreck = null;
 }
 function moveCar(car, dt) {
@@ -73,14 +72,14 @@ function moveCar(car, dt) {
 function fly(car, dt) {
   car.x += car.vx * dt; car.y += car.vy * dt;
   car.air -= dt; car.safe -= dt;
-  if (car.air <= 0 && car.human) beep(110, .1);
+  if (car.air <= 0 && car.human) game.onBeep(110, .1);
 }
 function checkJumps(car, dt) {
   for (const j of game.track.jumps) {
     const c = Math.cos(j.ang), n = Math.sin(j.ang), dx = car.x - j.x, dy = car.y - j.y;
     const along = dx * c + dy * n, side = Math.abs(dy * c - dx * n), speed = car.vx * c + car.vy * n;
     if (along < 0 || along > JUMP.gap || side > HALF + EDGE) continue;
-    if (speed > 0 && along <= speed * dt + 1) { car.air = JUMP.air; if (car.human) beep(330, .2); } else crash(car, true);
+    if (speed > 0 && along <= speed * dt + 1) { car.air = JUMP.air; if (car.human) game.onBeep(330, .2); } else crash(car, true);
     return;
   }
 }
@@ -93,14 +92,14 @@ function dragCone(car, dt) {
 function spinOut(car) {
   if (car.safe > 0) return;
   car.spin = car.tune.spin; car.safe = car.tune.spin + 1.5;
-  if (car.human) beep(160, .4);
+  if (car.human) game.onBeep(160, .4);
 }
 const TOUCH = {
   oil: spinOut, tornado: spinOut,
   hole(car) { if (car.safe <= 0) crash(car, true); },
-  star(car, it) { car.boost = car.tune.boost; it.wait = 5; if (car.human) beep(880, .15); },
-  cone(car, it) { it.wait = CONE.wait; if (car.cone <= 0) { car.cone = car.tune.cone; if (car.human) beep(200, .25); } },
-  wrench(car, it) { if (!car.human) return; game.track.keys++; it.wait = 4; moveKey(it); beep(990, .12); }
+  star(car, it) { car.boost = car.tune.boost; it.wait = 5; if (car.human) game.onBeep(880, .15); },
+  cone(car, it) { it.wait = CONE.wait; if (car.cone <= 0) { car.cone = car.tune.cone; if (car.human) game.onBeep(200, .25); } },
+  wrench(car, it) { if (!car.human) return; game.track.keys++; it.wait = 4; moveKey(it); game.onBeep(990, .12); }
 };
 export function touchItems(car) {
   for (const it of game.track.items) {
@@ -130,13 +129,13 @@ function moveItems(dt) {
 function countLaps(car) {
   if (car.done || car.prog < (car.laps + 1) * game.track.pts.length) return;
   car.laps++;
-  if (car.human) { game.bestLap = Math.min(game.bestLap, game.clock - game.lapStart); game.lapStart = game.clock; beep(660, .12); }
+  if (car.human) { game.bestLap = Math.min(game.bestLap, game.clock - game.lapStart); game.lapStart = game.clock; game.onBeep(660, .12); }
   if (car.laps === LAPS && game.state === 'race') { car.done = game.clock; if (car.human) game.onFinish(); }
 }
 export function tick(dt) {
   if (game.count > 0) {
     const was = Math.ceil(game.count); game.count -= dt;
-    if (Math.ceil(game.count) !== was) beep(game.count > 0 ? 440 : 880, .2);
+    if (Math.ceil(game.count) !== was) game.onBeep(game.count > 0 ? 440 : 880, .2);
     return;
   }
   game.clock += dt; moveItems(dt);

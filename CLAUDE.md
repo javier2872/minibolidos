@@ -6,7 +6,7 @@
   - Datos: `config` (constantes y precios), `tracks` (los 19 circuitos), `state` (partida en curso y ajustes guardados).
   - Reglas, sin pantalla (se prueban con Node): `track` (geometría y objetos), `cars`, `rivals`, `physics`, `cup` (campeonato y mejoras), `elimination`, `score` (partitura).
   - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `podium`, `render`, `menu`, `input`, `audio` (efectos), `band` (instrumentos), `music` (cuándo suena), `dom`. `main` lo une todo.
-- Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`) y el aviso de final (`game.onFinish`).
+- Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`), el aviso de final (`game.onFinish`) y el sonido (`game.onBeep`). Lo comprueba `tests/unit/rules.test.mjs`.
 - `tools/build.mjs`: copia los módulos a `www/` y mete la letra en la página, para jugar sin conexión.
 - `tools/android.sh`: genera `android/` con Capacitor (no se guarda en git) y copia lo de `mobile/`.
 - `mobile/res/`: icono de la app (adaptable: fondo con la pista y, delante, coche y tornado).
@@ -40,6 +40,8 @@
 - Música: trance progresivo original, sintetizado en directo; sin archivos de audio. Menús, versión tranquila; en pausa suena apagada. Tiene su propio botón.
 - La vista se queda desde arriba: se descarta la de dentro del coche.
 
+- Seguridad: `tools/build.mjs` pone una política de seguridad de contenido (CSP) en `www/index.html`: solo se ejecutan los módulos de la app, así que en `src/` no valen `onclick="…"` ni código dentro de la página. Va dentro de `<head>` para no bloquear el puente de Capacitor.
+
 ## Pendiente
 
 - Ajustar giro, choques y dificultad después de probarlo en un móvil real.
@@ -55,3 +57,4 @@
 - 2026-12-26: podio y llanto al terminar, modo eliminación, agujeros, circuito con puentes y túneles (El Nudo) y circuito de noche (Medianoche).
 - 2026-12-26: dos circuitos nocturnos más: Luna Llena y Las Farolas.
 - 2026-12-26: música de trance progresivo en menús y carreras.
+- 2026-12-27: revisión de código: tiempos de 60 segundos, llaves y circuito del marcador al llegar, teclas en pausa; la física no conoce el sonido; CSP, Dependabot y APK sin depuración.

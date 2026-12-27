@@ -202,6 +202,40 @@ def test_details(page):
     check('atrás en el menú: deja salir', page.evaluate('goBack()===false'))
 
 
+HUD_KEYS = "$('keys').textContent"
+ALL_DONE = "count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60})"
+
+
+def test_hud(page):
+    check('los tiempos nunca llegan a 60 segundos', page.evaluate('[59.97,119.96,59.94,75.25].map(fmt)') == ['1:00.0', '2:00.0', '0:59.9', '1:15.3'], page.evaluate('[59.97,119.96,59.94,75.25].map(fmt)'))
+    page.evaluate(f"store.set('cup','');mode=1;goHome();$('go').click();{ALL_DONE};track.keys=4")
+    page.wait_for_timeout(100)
+    before = page.evaluate(HUD_KEYS)
+    page.evaluate('finish()')
+    page.wait_for_timeout(300)
+    check('al cruzar la meta las llaves se cuentan una vez', [before, page.evaluate(HUD_KEYS)] == ['Llaves 4', 'Llaves 7'], page.evaluate(HUD_KEYS))
+    page.wait_for_timeout(1200)
+    for who, pos in (('1', 'ganar'), ('0', 'perder')):
+        page.evaluate(f"store.set('run','');mode=2;goHome();$('go').click();run.round=18;run.order=TRACKS.map((_,i)=>i);startRace();{ALL_DONE}")
+        page.evaluate(f"if(!{who})track.me.done=80;finish()")
+        page.wait_for_timeout(300)
+        check(f'al {pos} el último circuito sigue siendo el 19 de 19', page.evaluate(HUD_KEYS) == 'Circuito 19/19', page.evaluate(HUD_KEYS))
+        page.wait_for_timeout(1200)
+    page.evaluate("store.set('run','');store.set('cup','');store.set('bestrun',0);mode=0;goHome();startRace();count=0")
+    page.tap('#pause')
+    page.keyboard.down('ArrowUp')
+    check('las reglas suenan por el aviso que les da main', page.evaluate('game.onBeep===beep'))
+    check('en pausa las teclas no aceleran', page.evaluate('!input.gas'))
+    page.keyboard.up('ArrowUp')
+    page.evaluate('goHome()')
+
+
+def test_csp(page):
+    page.evaluate("const s=document.createElement('script');s.textContent='window.hacked=1';document.body.append(s);document.body.insertAdjacentHTML('beforeend','<img src=x onerror=\"window.hacked=2\">')")
+    page.wait_for_timeout(200)
+    check('la página solo ejecuta su propio código', page.evaluate('window.hacked===undefined'), page.evaluate('window.hacked'))
+
+
 def test_tracks(page):
     bad = page.evaluate("""TRACKS.flatMap((t,i)=>{loadTrack(i);const n=track.pts.length,out=[];
       for(const j of track.jumps){let turn=0;for(let k=-14;k<14;k++)turn=Math.max(turn,Math.abs(angDiff(track.pts[mod(j.idx+k,n)].ang,j.ang)));if(turn>.4)out.push(t.name+': salto en curva');
@@ -433,6 +467,8 @@ def main():
         test_crash(page)
         test_records(page)
         test_details(page)
+        test_hud(page)
+        test_csp(page)
         test_tracks(page)
         test_jumps(page)
         test_cones(page)

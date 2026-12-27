@@ -152,7 +152,11 @@ function drawMap() {
   g.scale(s, s); strokeRoad(g, game.track.pts, 70, '#fff');
   for (const c of game.track.cars) blob(g, c.x, c.y, c === game.track.me ? 100 : 70, c.color);
 }
-export const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+/* Se redondea a décimas antes de separar los minutos: 59,97 s es 1:00.0, no 0:60.0 */
+export function fmt(t) {
+  const tenths = Math.round(t * 10);
+  return `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`;
+}
 function setText(id, s) { if ($(id).textContent !== s) $(id).textContent = s; }
 function drawHud() {
   const n = game.track.pts.length;
@@ -160,8 +164,9 @@ function drawHud() {
   setText('lap', `Vuelta ${Math.max(1, Math.min(LAPS, Math.floor(game.track.me.prog / n) + 1))}/${LAPS}`);
   setText('time', fmt(game.track.me.done || game.clock));
   $('keys').hidden = !game.cup && !game.run;
-  if (game.cup) setText('keys', `Llaves ${game.cup.keys + game.track.keys}`);
-  if (game.run) setText('keys', `Circuito ${game.run.round + 1}/${TRACKS.length}`);
+  // al cruzar la meta, las llaves de la pista ya están sumadas en el campeonato
+  if (game.cup) setText('keys', `Llaves ${game.cup.keys + (game.state === 'race' ? game.track.keys : 0)}`);
+  if (game.run) setText('keys', `Circuito ${game.run.order.indexOf(game.trackId) + 1}/${TRACKS.length}`);
   setText('msg', game.count > 0 ? String(Math.ceil(game.count)) : game.clock < .8 && game.state === 'race' ? '¡Ya!' : '');
 }
 export function lookAtMe() { cam.x = game.track.me.x; cam.y = game.track.me.y; }
