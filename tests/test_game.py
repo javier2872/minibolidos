@@ -277,6 +277,30 @@ def night_light(page, name):
     return light
 
 
+LOUD = """async mode=>{const {makeBand}=await import('./band.js'),c=new OfflineAudioContext(1,44100*8,44100),b=makeBand(c,c.destination);for(let s=0;s<64;s++)for(const e of notesAt(s+24*16*(mode==='race'),mode))b[e.on](e,.05+s*STEP_TIME);const d=(await c.startRendering()).getChannelData(0);return d.reduce((m,v)=>Math.max(m,Math.abs(v)),0)}"""
+
+
+def test_music(page):
+    page.evaluate('mode=0;goHome()')
+    for kind in ('race', 'calm'):
+        peak = page.evaluate(LOUD, kind)
+        check(f'música {kind}: suena y no satura', .1 < peak < 1.3, round(peak, 2))
+    page.tap('#go')
+    page.wait_for_timeout(500)
+    before = page.evaluate('heard.notes')
+    page.wait_for_timeout(500)
+    check('la música avanza durante la carrera', page.evaluate('heard.notes') > before > 0)
+    page.tap('#pause')
+    check('  textos dentro de sus cajas', page.evaluate(FITS))
+    page.tap('#music')
+    page.wait_for_timeout(100)
+    before = page.evaluate('heard.notes')
+    page.wait_for_timeout(500)
+    check('Música: no la para y se recuerda', page.evaluate('heard.notes') == before and page.evaluate("store.get('music')==='no'&&soundOn"))
+    page.tap('#music')
+    page.evaluate('goHome()')
+
+
 def test_covers_and_night(page):
     for i, kind in enumerate(page.evaluate('(()=>{loadTrack(15);return track.covers.map(c=>c.type)})()')):
         page.evaluate(COVERED, i)
@@ -414,6 +438,7 @@ def main():
         test_cones(page)
         test_podium(page)
         test_elimination(page)
+        test_music(page)
         test_covers_and_night(page)
         test_cup(page)
         test_saved_cup(page)

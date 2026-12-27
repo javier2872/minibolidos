@@ -5,6 +5,7 @@ import { award, loadCup, newCup, saveCup, standings, upgrade } from './cup.js';
 import { $ } from './dom.js';
 import { bestRun, loadRun, newRun, passRound, saveRun } from './elimination.js';
 import { clearInput } from './input.js';
+import { musicOn, toggleMusic } from './music.js';
 import { fmt, lookAtMe } from './render.js';
 import { game, saved, store } from './state.js';
 import { sampleTrack } from './track.js';
@@ -135,6 +136,8 @@ export function showOptions() {
   $('pads').classList.toggle('swap', right);
   $('swap').textContent = `Flechas: ${right ? 'derecha' : 'izquierda'}`;
   $('sound').textContent = `Sonido: ${soundOn ? 'sí' : 'no'}`; $('sound').setAttribute('aria-pressed', soundOn);
+  $('music').textContent = `Música: ${musicOn ? 'sí' : 'no'}`; $('music').setAttribute('aria-pressed', musicOn);
 }
 $('swap').addEventListener('click', () => { store.set('side', $('pads').classList.toggle('swap') ? 'right' : 'left'); showOptions(); });
 $('sound').addEventListener('click', () => { toggleSound(); showOptions(); });
+$('music').addEventListener('click', () => { toggleMusic(); showOptions(); });

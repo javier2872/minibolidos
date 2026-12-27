@@ -4,8 +4,8 @@
 
 - `src/index.html`: estructura y estilos. El código son módulos de JavaScript sin librerías, en `src/`:
   - Datos: `config` (constantes y precios), `tracks` (los 19 circuitos), `state` (partida en curso y ajustes guardados).
-  - Reglas, sin pantalla (se prueban con Node): `track` (geometría y objetos), `cars`, `rivals`, `physics`, `cup` (campeonato y mejoras), `elimination`.
-  - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `podium`, `render`, `menu`, `input`, `audio`, `dom`. `main` lo une todo.
+  - Reglas, sin pantalla (se prueban con Node): `track` (geometría y objetos), `cars`, `rivals`, `physics`, `cup` (campeonato y mejoras), `elimination`, `score` (partitura).
+  - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `podium`, `render`, `menu`, `input`, `audio` (efectos), `band` (instrumentos), `music` (cuándo suena), `dom`. `main` lo une todo.
 - Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`) y el aviso de final (`game.onFinish`).
 - `tools/build.mjs`: copia los módulos a `www/` y mete la letra en la página, para jugar sin conexión.
 - `tools/android.sh`: genera `android/` con Capacitor (no se guarda en git) y copia lo de `mobile/`.
@@ -37,11 +37,13 @@
 - Noche: cada paisaje nocturno dice su oscuridad y, si las hay, cada cuánto van las farolas (`THEMES`, campo `night`).
 - Los agujeros van en el exterior de las curvas y los rivales deben poder esquivarlos; lo comprueban las pruebas.
 
+- Música: trance progresivo original, sintetizado en directo; sin archivos de audio. Menús, versión tranquila; en pausa suena apagada. Tiene su propio botón.
+- La vista se queda desde arriba: se descarta la de dentro del coche.
+
 ## Pendiente
 
 - Ajustar giro, choques y dificultad después de probarlo en un móvil real.
 - Ajustar precios de las mejoras y ritmo de los rivales jugando campeonatos enteros.
-- Música y la vista desde dentro del coche.
 
 ## Historial
 
@@ -52,3 +54,4 @@
 - 2026-12-26: revisión de código: récords falsos, cámara, signo º, llaves, sonido, botón Atrás y publicación; `game.js` dividido en módulos y pruebas unitarias.
 - 2026-12-26: podio y llanto al terminar, modo eliminación, agujeros, circuito con puentes y túneles (El Nudo) y circuito de noche (Medianoche).
 - 2026-12-26: dos circuitos nocturnos más: Luna Llena y Las Farolas.
+- 2026-12-26: música de trance progresivo en menús y carreras.
