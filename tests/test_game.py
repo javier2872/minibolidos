@@ -207,8 +207,71 @@ def test_tracks(page):
       for(const j of track.jumps){let turn=0;for(let k=-14;k<14;k++)turn=Math.max(turn,Math.abs(angDiff(track.pts[mod(j.idx+k,n)].ang,j.ang)));if(turn>.4)out.push(t.name+': salto en curva');
         for(const c of track.cones)if(mod(j.idx-c.idx,n)<CONE.steps+14)out.push(t.name+': conos pegados al salto')}
       if(track.pts.some(p=>p.x<110||p.x>W-110||p.y<110||p.y>H-110))out.push(t.name+': se sale del mapa');return out})""")
-    check('15 circuitos: saltos en recta y lejos de los conos', page.evaluate('TRACKS.length===15') and not bad, bad)
-    check('nombres distintos', page.evaluate('new Set(TRACKS.map(t=>t.name)).size===15'))
+    check('17 circuitos: saltos en recta y lejos de los conos', page.evaluate('TRACKS.length===17') and not bad, bad)
+    check('nombres distintos', page.evaluate('new Set(TRACKS.map(t=>t.name)).size===17'))
+
+
+END_AT = """pos=>{seed(2);loadTrack(0);startRace();count=0;clock=60;bestLap=20;const o=[3,2,1].slice(0,pos-1).concat(0,[3,2,1].slice(pos-1));track.cars.forEach(c=>{c.done=50+o.indexOf(c.who)});finish()}"""
+
+
+def test_podium(page):
+    page.evaluate('mode=0;goHome()')
+    for pos, title in ((1, '¡Ganaste!'), (3, 'Has quedado 3º'), (4, 'Has quedado 4º')):
+        page.evaluate(END_AT, pos)
+        page.wait_for_timeout(1500)
+        check(f'puesto {pos}: escena y titular', page.evaluate('scene.pos') == pos and page.inner_text('#title') == title, page.evaluate('scene.order'))
+        check('  textos dentro de sus cajas', page.evaluate(FITS))
+        shot(page, f'podio{pos}')
+    page.set_viewport_size({'width': 780, 'height': 360})
+    page.wait_for_timeout(200)
+    check('podio apaisado: queda sitio a la izquierda del panel', page.evaluate("$('panel').getBoundingClientRect().left>300&&$('quit').getBoundingClientRect().bottom<=innerHeight"))
+    shot(page, 'podio_apaisado')
+    page.set_viewport_size({'width': 390, 'height': 760})
+    page.tap('#go')
+    check('al volver a correr se quita el podio', page.evaluate("scene===null&&!$('menu').classList.contains('scene')"))
+    page.evaluate('goHome()')
+
+
+def test_elimination(page):
+    page.evaluate("store.set('run','');mode=0;goHome()")
+    page.tap('#modes button:nth-child(3)')
+    page.tap('#go')
+    check('eliminación: empieza sin obstáculos de más', page.evaluate("run.round===0&&state==='race'"))
+    page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
+    page.wait_for_timeout(1500)
+    check('primero: pasa y se guarda', page.inner_text('#title') == '¡Pasas!' and page.evaluate('loadRun().round===1'))
+    check('  textos dentro de sus cajas', page.evaluate(FITS))
+    page.tap('#go')
+    page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who===2?50:60+c.who});finish()")
+    page.wait_for_timeout(1500)
+    check('segundo: eliminado y borrado', page.inner_text('#title') == 'Eliminado' and page.evaluate('loadRun()===null&&bestRun()===1'), page.inner_text('#info'))
+    page.tap('#go')
+    check('empezar de nuevo vuelve al primer circuito', page.evaluate("run.round===0&&state==='race'"))
+    page.evaluate("run.round=3;saveRun(run);count=0")
+    page.tap('#pause')
+    page.tap('#quit')
+    check('salir en plena carrera es quedar eliminado', page.evaluate("loadRun()===null&&run===null"))
+    page.evaluate('mode=0;goHome()')
+
+
+COVERED = """i=>{mode=0;goHome();loadTrack(15);state='race';count=0;paused=true;$('menu').hidden=true;track.cars=[track.me];const c=track.covers[i],k=mod(c.hide+Math.round(c.hideLen/2),track.pts.length),p=track.pts[k];Object.assign(track.me,{idx:k,x:p.x,y:p.y,ang:p.ang});for(let q=0;q<200;q++)fadeCovers(-0);c.time=0;c.alpha=1}"""
+DARK = """()=>{const v=$('view'),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const g=c.getContext('2d');g.drawImage(v,0,0);const at=(x,y)=>{const d=g.getImageData(x*2-6,y*2-6,12,12).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];return s/(d.length/4)};
+  const a=track.me.ang,cx=innerWidth/2,cy=innerHeight*.42;return {ahead:at(cx+60*Math.cos(a),cy+60*Math.sin(a)),behind:at(cx-90*Math.cos(a),cy-90*Math.sin(a))}}"""
+
+
+def test_covers_and_night(page):
+    for i, kind in enumerate(page.evaluate('(()=>{loadTrack(15);return track.covers.map(c=>c.type)})()')):
+        page.evaluate(COVERED, i)
+        page.wait_for_timeout(600)
+        early = page.evaluate(f'track.covers[{i}].alpha')
+        page.wait_for_timeout(2000)
+        late = page.evaluate(f'track.covers[{i}].alpha')
+        check(f'{kind}: tapa el coche y a los segundos se transparenta', early > .95 and late < .4, [round(early, 2), round(late, 2)])
+    page.evaluate("""()=>{goHome();loadTrack(16);state='race';count=0;paused=true;$('menu').hidden=true;track.cars=[track.me];track.items=[];lookAtMe()}""")
+    page.wait_for_timeout(300)
+    light = page.evaluate(DARK)
+    check('de noche solo se ve lo que alumbran los faros', light['ahead'] > 2 * light['behind'], light)
+    page.evaluate('paused=false;goHome()')
 
 
 def finish_race(page):
@@ -222,9 +285,9 @@ def test_cup(page):
     page.tap('#levels button:nth-child(1)')
     page.evaluate("seed(11);$('go').click()")
     order = page.evaluate('cup.order')
-    check('9 circuitos distintos de los 15', len(set(order)) == 9 and all(0 <= i < 15 for i in order), order)
+    check('9 circuitos distintos de los 17', len(set(order)) == 9 and all(0 <= i < 17 for i in order), order)
     check('hay llaves en la pista', page.evaluate("track.items.filter(i=>i.type==='wrench').length===4"))
-    page.evaluate("paused=true;count=0;(()=>{const k=track.items.find(i=>i.type==='wrench');track.me.x=k.x;track.me.y=k.y;touchItems(track.me)})()")
+    page.evaluate("paused=true;count=0;(()=>{const k=track.items.find(i=>i.type==='wrench');track.me.x=k.x;track.me.y=k.y;track.me.idx=k.idx;touchItems(track.me)})()")
     check('coger una llave la suma', page.evaluate('track.keys>=1'))
     names = []
     for i in range(9):
@@ -331,6 +394,9 @@ def main():
         test_tracks(page)
         test_jumps(page)
         test_cones(page)
+        test_podium(page)
+        test_elimination(page)
+        test_covers_and_night(page)
         test_cup(page)
         test_saved_cup(page)
         test_menu(page)

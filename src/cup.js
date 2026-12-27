@@ -2,7 +2,7 @@ import { COLORS, COSTS, CUP_RACES, KEYS_BONUS, LEVELS, NO_UPGRADES, POINTS, UPGR
 import { game, store } from './state.js';
 import { TRACKS } from './tracks.js';
 
-export const rules = () => LEVELS[game.cup ? game.cup.level : game.level];
+export const rules = () => LEVELS[(game.cup || game.run || game).level];
 
 export function newCup() {
   const ids = TRACKS.map((_, i) => i);
@@ -11,7 +11,7 @@ export function newCup() {
   return { order: ids.slice(0, CUP_RACES).sort((a, b) => a - b), race: 0, level: game.level, points: zeros, last: zeros, keys: 0, up: [...NO_UPGRADES] };
 }
 export const saveCup = () => store.set('cup', game.cup.race < CUP_RACES ? JSON.stringify(game.cup) : '');
-const listOf = (a, len, max) => Array.isArray(a) && a.length === len && a.every(v => Number.isInteger(v) && v >= 0 && v <= max);
+export const listOf = (a, len, max) => Array.isArray(a) && a.length === len && a.every(v => Number.isInteger(v) && v >= 0 && v <= max);
 function validCup(c) {
   return listOf(c?.order, CUP_RACES, TRACKS.length - 1) && listOf([c.race, c.level], 2, CUP_RACES - 1) && c.level < LEVELS.length
     && listOf(c.points, COLORS.length, 999) && listOf(c.last, COLORS.length, 999) && listOf(c.up, UPGRADES.length, COSTS.length) && listOf([c.keys], 1, 9999);

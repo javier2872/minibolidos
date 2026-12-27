@@ -1,3 +1,4 @@
+import { MODES } from './config.js';
 import { TRACKS } from './tracks.js';
 
 export const store = {
@@ -7,9 +8,11 @@ export const store = {
 export const saved = (k, max, def) => { const v = store.get(k); return v === null ? def : Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)); };
 export const game = {
   trackId: saved('track', TRACKS.length - 1, 0),
-  mode: saved('mode', 1, 0),
+  mode: saved('mode', MODES.length - 1, 0),
   level: saved('level', 2, 1),
-  cup: null,
+  cup: null,        // campeonato en curso
+  run: null,        // eliminación en curso
+  scene: null,      // podio o llanto tras la carrera
   control: null,
   onFinish: null,
   track: null,

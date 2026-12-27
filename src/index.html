@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Minibólidos</title>
-<meta name="claude:search" content="Juego de carreras arcade visto desde arriba, para móvil, con coches diminutos, dos flechas táctiles para girar y botones de gas y freno. Quince circuitos (pradera, desierto, nieve, playa, otoño y volcán) con saltos, conos y charcos, carrera suelta o campeonato de nueve carreras con taller de mejoras, tres niveles de dificultad, tres rivales, un helicóptero que repone el coche tras un choque, manchas de aceite, charcos, barro, tornados y turbos. Estilo de los juegos de carreras cenitales de PC de los años 90.">
+<meta name="claude:search" content="Juego de carreras arcade visto desde arriba, para móvil, con coches diminutos, dos flechas táctiles para girar y botones de gas y freno. Diecisiete circuitos con saltos, conos, agujeros, túneles, puentes y uno de noche con faros. Carrera suelta, campeonato de nueve carreras con taller de mejoras o eliminación, en la que solo pasa el primero; podio al terminar, tres niveles de dificultad, tres rivales, un helicóptero que repone el coche tras un choque, manchas de aceite, charcos, barro, tornados y turbos. Estilo de los juegos de carreras cenitales de PC de los años 90.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&display=swap">
 <style>
@@ -52,6 +52,7 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 
 <style>
 #menu{position:fixed;inset:0;padding:var(--st) var(--sr) 0 var(--sl);display:flex;flex-direction:column;align-items:center;overflow:auto;touch-action:pan-y;background:linear-gradient(#1b142000 15%,#1b1420cc 75%)}
+#menu.scene{background:none}
 #menu button{touch-action:manipulation}
 #panel{margin-top:auto;width:100%;max-width:560px;padding:18px 18px calc(22px + var(--sb));background:var(--paper)}
 h1{margin:0;font-weight:400;font-size:clamp(52px,15vw,76px);line-height:.85;color:var(--red)}
@@ -77,7 +78,7 @@ h1{margin:0;font-weight:400;font-size:clamp(52px,15vw,76px);line-height:.85;colo
 #table i{width:30px;height:18px;border-radius:5px;background:var(--c)}
 #table b{margin-left:auto;white-space:nowrap;font-weight:400;font-variant-numeric:tabular-nums}
 #table small{font-size:20px;width:44px;text-align:right}
-@media(max-height:480px){#panel{max-width:760px;padding:10px 18px}h1{font-size:44px}#panel p{margin:2px 0 6px}#tracks button{min-height:0}#tracks svg{height:44px}#go{min-height:50px;margin-top:8px}}
+@media(max-height:480px){#panel{max-width:760px;padding:10px 18px}h1{font-size:44px}#panel p{margin:2px 0 6px}#tracks button{min-height:0}#tracks svg{height:44px}#go{min-height:50px;margin-top:8px}#menu.scene{align-items:flex-end}#menu.scene #panel{width:54%;min-height:100%}}
 </style>
 <div id="menu"><div id="panel">
   <h1 id="title">Minibólidos</h1>

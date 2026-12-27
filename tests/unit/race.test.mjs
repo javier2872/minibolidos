@@ -55,7 +55,7 @@ test('el puesto cuenta primero a quien ya ha llegado', () => {
   assert.equal(place(), 3);
 });
 
-test('los rivales completan los 15 circuitos', () => {
+test('los rivales completan todos los circuitos', () => {
   for (let id = 0; id < TRACKS.length; id++) {
     loadTrack(id); Object.assign(game, { state: 'race', count: 0 });
     run(200, () => game.track.cars.every(c => c.done));

@@ -6,10 +6,12 @@ export function slipUp(car, dt) {
   car.slip -= dt;
   if (car.slip <= 0 && game.clock > 4 && Math.random() < rules().slips * dt) { car.slip = .75; car.slipDir = Math.random() < .5 ? -1 : 1; }
 }
-/* Los rivales se apartan al lado libre cuando hay conos */
+/* Los rivales se apartan al lado libre cuando hay conos o un agujero */
 function laneOf(car) {
-  const row = game.track.cones.find(c => mod(c.idx + CONE.steps - car.idx, game.track.pts.length) < CONE.steps + 9);
-  return row ? -row.side * 32 : car.lane;
+  const n = game.track.pts.length, row = game.track.cones.find(c => mod(c.idx + CONE.steps - car.idx, n) < CONE.steps + 9);
+  if (row) return -row.side * 32;
+  const hole = game.track.items.find(it => it.type === 'hole' && mod(it.idx + 1 - car.idx, n) < 18);
+  return hole ? -Math.sign(hole.off) * 40 : car.lane;
 }
 export function aiControl(car) {
   if (car.slip > 0) return { steer: car.slipDir * .55, gas: true, brake: false };

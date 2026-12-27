@@ -17,9 +17,16 @@ export function star(c, R, r, n, color) {
   for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n - Math.PI / 2, q = i % 2 ? r : R; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
   c.fill();
 }
-export function strokeRoad(c, pts, width, color, dash = []) {
-  c.beginPath(); pts.forEach(p => c.lineTo(p.x, p.y)); c.closePath();
-  c.lineWidth = width; c.strokeStyle = color; c.setLineDash(dash); c.lineJoin = 'round'; c.stroke(); c.setLineDash([]);
+/* Un trazo a lo largo de unos puntos; strokeRoad lo cierra para dar la vuelta entera */
+export function strokeLine(c, pts, width, color, { dash = [], closed = false } = {}) {
+  c.beginPath(); pts.forEach(p => c.lineTo(p.x, p.y)); if (closed) c.closePath();
+  c.lineWidth = width; c.strokeStyle = color; c.setLineDash(dash); c.lineJoin = 'round'; c.lineCap = 'butt'; c.stroke(); c.setLineDash([]);
+}
+export const strokeRoad = (c, pts, width, color, dash) => strokeLine(c, pts, width, color, { dash, closed: true });
+/* Río que cruza el mapa de arriba abajo */
+const RIVER = Array.from({ length: 36 }, (_, i) => ({ x: 585 + 26 * Math.sin(i * .55), y: -40 + i * 46 }));
+function drawRiver(c, color) {
+  strokeLine(c, RIVER, 150, '#e8d9a0'); strokeLine(c, RIVER, 126, color); strokeLine(c, RIVER, 60, '#ffffff22', { dash: [40, 60] }); strokeLine(c, RIVER, 4, '#ffffff77', { dash: [26, 74] });
 }
 function drawStartLine(c, p) {
   c.save(); c.translate(p.x, p.y); c.rotate(p.ang);
@@ -45,7 +52,7 @@ function drawScenery(c, t, pts) {
   const rand = rng(t.name.length * 991 + 7);
   for (let i = 0; i < 420; i++) {
     const x = rand() * W, y = rand() * H, r = rand();
-    if (pts.some(p => Math.hypot(p.x - x, p.y - y) < HALF + EDGE + 32)) continue;
+    if (pts.some(p => Math.hypot(p.x - x, p.y - y) < HALF + EDGE + 32) || t.river && Math.abs(x - 585) < 130) continue;
     c.save(); c.translate(x, y); PROPS[t.prop](c, r); c.restore();
   }
 }
@@ -56,6 +63,7 @@ export function paintTrack(t, pts, jumps) {
   c.fillStyle = t.ground; c.fillRect(0, 0, W, H);
   c.fillStyle = t.dark;
   for (let i = 0; i < 1500; i++) c.fillRect(rand() * W, rand() * H, 4 + rand() * 12, 4);
+  if (t.river) drawRiver(c, t.river);
   strokeRoad(c, pts, 2 * (HALF + EDGE) + 12, '#1b1420');
   strokeRoad(c, pts, 2 * (HALF + EDGE) + 12, '#fff', [26, 26]);
   strokeRoad(c, pts, 2 * (HALF + EDGE), t.dark);

@@ -1,7 +1,8 @@
 import { COLORS, KEYS_ON_TRACK, NO_UPGRADES, PHYS, THEMES } from './config.js';
 import { rules, standings } from './cup.js';
+import { rounds } from './elimination.js';
 import { game } from './state.js';
-import { itemAt, makeItems, makeJump, moveKey, pointAt, sampleTrack } from './track.js';
+import { addObstacles, itemAt, makeCover, makeItems, makeJump, moveKey, pointAt, sampleTrack } from './track.js';
 import { TRACKS } from './tracks.js';
 
 /* Lo que cambia el taller. up: niveles 0 a 4 de cada mejora, en el orden de UPGRADES */
@@ -14,7 +15,11 @@ export function makeTune([motor, gears, tyres, wheel, chassis, turbo], pace) {
     spin: .9 * (1 - .12 * chassis), boost: 1.5 + .35 * turbo
   };
 }
-const rivalPace = () => rules().pace * (game.cup ? .95 + .019 * game.cup.race : 1);   // en el campeonato los rivales también mejoran
+/* En el campeonato los rivales también mejoran; en la eliminación empiezan más flojos y aprietan poco a poco */
+function rivalPace() {
+  if (game.cup) return rules().pace * (.95 + .019 * game.cup.race);
+  return rules().pace * (game.run ? .9 + .007 * rounds() : 1);
+}
 export function makeCar(who, slot) {
   const n = game.track.pts.length, back = 4 + Math.floor(slot / 2) * 4, p = game.track.pts[n - back], off = slot % 2 ? 26 : -26;
   const skill = [.9, .93, .97, .95][who];
@@ -29,10 +34,13 @@ export function loadTrack(id) {
   const theme = THEMES[TRACKS[id].theme];
   game.track = { ...TRACKS[id], ...theme, pts: sampleTrack(TRACKS[id].pts), cones: [], loose: [] };
   const list = TRACKS[id].items;
+  game.track.covers = list.filter(i => i[0] === 'tunnel' || i[0] === 'bridge').map(makeCover);
+  game.track.decks = list.filter(i => i[0] === 'deck').map(([, t, len]) => ({ from: pointAt(t), len }));
   game.track.jumps = list.filter(i => i[0] === 'jump').map(makeJump);
   game.track.cones = list.filter(i => i[0] === 'cones').map(([, t, side]) => ({ idx: pointAt(t), side }));
   game.track.items = list.flatMap(makeItems);
   for (let i = 0; game.cup && i < KEYS_ON_TRACK; i++) { const key = itemAt('wrench', 0, 0); moveKey(key); game.track.items.push(key); }
+  if (game.run) addObstacles(rounds());
   resetRace();
 }
 export function resetRace() {

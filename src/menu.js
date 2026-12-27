@@ -1,8 +1,9 @@
-import { engineSound, soundOn, startAudio, toggleSound } from './audio.js';
+import { engineSound, jingle, soundOn, startAudio, toggleSound } from './audio.js';
 import { loadTrack, place, ranking, resetRace } from './cars.js';
 import { COLORS, COSTS, CUP_RACES, H, KEYS_BONUS, LAPS, LEVELS, MODES, NAMES, THEMES, UPGRADES, W } from './config.js';
-import { award, loadCup, newCup, rules, saveCup, standings, upgrade } from './cup.js';
+import { award, loadCup, newCup, saveCup, standings, upgrade } from './cup.js';
 import { $ } from './dom.js';
+import { bestRun, loadRun, newRun, passRound, saveRun } from './elimination.js';
 import { clearInput } from './input.js';
 import { fmt, lookAtMe } from './render.js';
 import { game, saved, store } from './state.js';
@@ -12,43 +13,74 @@ import { TRACKS } from './tracks.js';
 /* Qué partes del panel se ven en cada pantalla */
 const PARTS = ['tracks', 'modes', 'levels', 'table', 'shop', 'prefs', 'restart', 'leave'];
 const SCREENS = {
-  single: ['tracks', 'modes', 'levels', 'prefs'], cup: ['modes', 'levels', 'prefs'], cupSaved: ['modes', 'restart', 'prefs'],
-  table: ['table', 'leave'], shop: ['shop', 'leave'], pauseSingle: ['tracks', 'leave', 'prefs'], pauseCup: ['leave', 'prefs']
+  home: ['modes', 'levels', 'prefs'], saved: ['modes', 'restart', 'prefs'], result: ['leave'],
+  single: ['tracks', 'modes', 'levels', 'prefs'],
+  table: ['table', 'leave'], shop: ['shop', 'leave'], pauseSingle: ['tracks', 'leave', 'prefs'], pause: ['leave', 'prefs']
 };
 let onGo = null;
+/* El podio que se dibuja detrás del panel tras una carrera; null, la pista */
+function setScene(scene) { game.scene = scene; $('menu').classList.toggle('scene', scene !== null); }
 function showMenu(screen, title, info, go, action) {
+  setScene(null);
   $('title').textContent = title; $('info').textContent = info; $('go').textContent = go; onGo = action;
   for (const id of PARTS) $(id).hidden = !SCREENS[screen].includes(id);
   $('menu').hidden = false; $('menu').scrollTop = 0; $('pads').hidden = $('hud').hidden = true; $('msg').textContent = '';
 }
 export function goHome() {
-  game.paused = false; game.cup = null; game.state = 'menu'; clearInput(); loadTrack(saved('track', TRACKS.length - 1, 0)); lookAtMe(); markTrack();
-  if (game.mode === 0) { showMenu('single', 'Minibólidos', `${LAPS} vueltas contra tres rivales. Desliza para ver los ${TRACKS.length} circuitos.`, 'Correr', startRace); return; }
+  if (game.run && game.state === 'race') saveRun(null);   // salir en plena carrera de eliminación es perder
+  Object.assign(game, { paused: false, cup: null, run: null, state: 'menu' });
+  clearInput(); loadTrack(saved('track', TRACKS.length - 1, 0)); lookAtMe(); markTrack();
+  [homeSingle, homeCup, homeRun][game.mode]();
+}
+const levelName = l => LEVELS[l].name.toLowerCase();
+function homeSingle() {
+  showMenu('single', 'Minibólidos', `${LAPS} vueltas contra tres rivales. Desliza para ver los ${TRACKS.length} circuitos.`, 'Correr', startRace);
+}
+function homeCup() {
   const old = loadCup();
-  if (old) showMenu('cupSaved', 'Minibólidos', `Tienes un campeonato a medias en nivel ${LEVELS[old.level].name.toLowerCase()}, con ${old.points[0]} puntos.`, `Seguir: carrera ${old.race + 1} de ${CUP_RACES}`, () => { game.cup = old; showShop(); });
-  else showMenu('cup', 'Minibólidos', `${CUP_RACES} circuitos al azar de los ${TRACKS.length}. Recoge llaves en la pista y mejora el coche entre carreras.`, 'Empezar campeonato', () => { game.cup = newCup(); saveCup(); startRace(); });
+  if (old) showMenu('saved', 'Minibólidos', `Tienes un campeonato a medias en nivel ${levelName(old.level)}, con ${old.points[0]} puntos.`, `Seguir: carrera ${old.race + 1} de ${CUP_RACES}`, () => { game.cup = old; showShop(); });
+  else showMenu('home', 'Minibólidos', `${CUP_RACES} circuitos al azar de los ${TRACKS.length}. Recoge llaves en la pista y mejora el coche entre carreras.`, 'Empezar campeonato', () => { game.cup = newCup(); saveCup(); startRace(); });
+}
+const beginRun = () => { game.run = newRun(); startRace(); };
+function homeRun() {
+  const old = loadRun(), best = bestRun(), record = best ? ` Tu récord: ${best} de ${TRACKS.length}.` : '';
+  if (old) showMenu('saved', 'Minibólidos', `Tienes una eliminación a medias en nivel ${levelName(old.level)}.${record}`, `Seguir: circuito ${old.round + 1} de ${TRACKS.length}`, () => { game.run = old; startRace(); });
+  else showMenu('home', 'Minibólidos', `Solo pasa quien queda primero, y cada circuito trae más obstáculos.${record}`, 'Empezar eliminación', beginRun);
 }
 export function startRace() {
-  if (game.cup) loadTrack(game.cup.order[game.cup.race]); else resetRace();
+  if (game.cup) loadTrack(game.cup.order[game.cup.race]); else if (game.run) loadTrack(game.run.order[game.run.round]); else resetRace();
   game.track.me.human = true; game.state = 'race'; game.count = 3; lookAtMe(); openTrack();
 }
 function resume() { game.paused = false; openTrack(); }
-function openTrack() { $('menu').hidden = true; $('pads').hidden = $('hud').hidden = false; }
+function openTrack() { setScene(null); $('menu').hidden = true; $('pads').hidden = $('hud').hidden = false; }
+// el coche mejorado del campeonato y los obstáculos de la eliminación tienen sus propios récords
+const lapKey = () => (game.cup ? 'cuplap' : game.run ? 'runlap' : 'lap') + game.trackId;
 export function finish() {
-  const key = (game.cup ? 'cuplap' : 'lap') + game.trackId,   // el coche mejorado del campeonato tiene sus propios récords
-     old = Number(store.get(key)) || Infinity, pos = place();
-  if (game.bestLap < old) store.set(key, game.bestLap);
-  if (game.cup) award(pos, ranking());
+  const old = Number(store.get(lapKey())) || Infinity, pos = place(), order = ranking();
+  if (game.bestLap < old) store.set(lapKey(), game.bestLap);
+  if (game.cup) award(pos, order);
+  const passed = game.run !== null && passRound(pos);
   game.track.me.human = false; clearInput(); game.state = 'over';
-  const record = game.bestLap < old ? 'Es tu nuevo récord.' : `Tu récord es ${fmt(old)}.`;
-  setTimeout(game.cup ? showCup : showResult, 1200, pos, `Mejor vuelta ${fmt(game.bestLap)}. ${record}`);
+  const record = game.bestLap < old ? 'Es tu nuevo récord.' : `Tu récord es ${fmt(old)}.`, times = `Mejor vuelta ${fmt(game.bestLap)}. ${record}`;
+  const scene = { pos, order: order.map(c => c.who), t: 0 };
+  setTimeout(() => {
+    jingle(pos);
+    if (game.cup) showCup(pos, times); else if (game.run) showRun(pos, passed); else showResult(pos, times);
+    setScene(scene);
+  }, 1200);
 }
 const headline = pos => pos === 1 ? '¡Ganaste!' : `Has quedado ${pos}º`;
-function showResult(pos, times) { showMenu('single', headline(pos), `Tiempo ${fmt(game.track.me.done)}. ${times}`, 'Otra carrera', startRace); }
+function showResult(pos, times) { showMenu('result', headline(pos), `Tiempo ${fmt(game.track.me.done)}. ${times}`, 'Otra carrera', startRace); }
+function showRun(pos, passed) {
+  const done = game.run.round, total = TRACKS.length;
+  if (!passed) showMenu('result', 'Eliminado', `Has quedado ${pos}º y solo pasa el primero. Circuitos superados: ${done}. Tu récord: ${bestRun()} de ${total}.`, 'Empezar de nuevo', beginRun);
+  else if (done === total) showMenu('result', '¡Invicto!', `Has ganado en los ${total} circuitos en nivel ${levelName(game.run.level)}.`, 'Empezar otra', beginRun);
+  else showMenu('result', '¡Pasas!', `Circuitos superados: ${done} de ${total}. El siguiente, ${TRACKS[game.run.order[done]].name}, trae más obstáculos.`, 'Siguiente circuito', startRace);
+}
 function showCup(pos, times) {
   const order = standings(), final = 1 + order.findIndex(e => e.who === 0);
   $('table').innerHTML = order.map((e, i) => `<li class="${e.who ? '' : 'me'}" style="--c:${COLORS[e.who]}">${i + 1}º <i></i>${NAMES[e.who]}<b>${e.pts} pt</b><small>+${e.last}</small></li>`).join('');
-  if (game.cup.race === CUP_RACES) { showMenu('table', final === 1 ? '¡Campeón!' : `${final}º en la final`, `Campeonato en nivel ${rules().name.toLowerCase()} terminado. ${times}`, 'Nuevo campeonato', goHome); return; }
+  if (game.cup.race === CUP_RACES) { showMenu('table', final === 1 ? '¡Campeón!' : `${final}º en la final`, `Campeonato en nivel ${levelName(game.cup.level)} terminado. ${times}`, 'Nuevo campeonato', goHome); return; }
   showMenu('table', headline(pos), `Carrera ${game.cup.race} de ${CUP_RACES}. Llaves: ${game.track.keys} de la pista y ${KEYS_BONUS[pos - 1]} por tu puesto.`, 'Ir al taller', showShop);
 }
 export function showShop() {
@@ -62,7 +94,8 @@ function buy(i) { if (upgrade(i)) showShop(); }
 export function pause() {
   if (game.state !== 'race' || game.paused) return;
   game.paused = true; clearInput(); engineSound();
-  if (game.cup) showMenu('pauseCup', 'Pausa', 'Si sales, el campeonato se guarda y esta carrera se repite.', 'Seguir', resume);
+  if (game.cup) showMenu('pause', 'Pausa', 'Si sales, el campeonato se guarda y esta carrera se repite.', 'Seguir', resume);
+  else if (game.run) showMenu('pause', 'Pausa', 'Si sales ahora, quedas eliminado.', 'Seguir', resume);
   else showMenu('pauseSingle', 'Pausa', 'Si cambias de circuito, empieza una carrera nueva.', 'Seguir', resume);
 }
 /* Botón Atrás de Android (lo llama MainActivity). false: no hay nada que cerrar y la app puede salir */
@@ -94,7 +127,7 @@ segment('levels', LEVELS.map(l => l.name), game.level, i => { game.level = i; st
 $('quit').addEventListener('click', goHome);
 $('go').addEventListener('click', () => { startAudio(); onGo(); });
 $('shop').addEventListener('click', e => { const b = e.target.closest('button'); if (b) buy(Number(b.dataset.i)); });
-$('restart').addEventListener('click', () => { store.set('cup', ''); goHome(); });
+$('restart').addEventListener('click', () => { store.set(game.mode === 1 ? 'cup' : 'run', ''); goHome(); });
 $('pause').addEventListener('click', pause);
 
 export function showOptions() {

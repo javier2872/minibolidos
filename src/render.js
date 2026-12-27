@@ -1,9 +1,14 @@
 import { place } from './cars.js';
 import { CRASH, H, JUMP, LAPS, W } from './config.js';
+import { drawCover, drawDeck, deckPoints, fadeCovers } from './covers.js';
 import { $ } from './dom.js';
+import { drawNight } from './night.js';
 import { waiting } from './physics.js';
+import { drawPodium } from './podium.js';
 import { blob, paintTrack, star, strokeRoad } from './scenery.js';
 import { game } from './state.js';
+import { covering } from './track.js';
+import { TRACKS } from './tracks.js';
 
 const view = $('view'), g = view.getContext('2d');
 export const cam = { x: 0, y: 0 };
@@ -67,6 +72,11 @@ function drawCone(alpha) {
   blob(g, 0, 0, 8.5, '#fff'); blob(g, 0, 0, 5.5, '#ff7a1a'); blob(g, 0, 0, 2.2, '#1b1420'); g.globalAlpha = 1;
 }
 const ITEM_ART = {
+  hole() {
+    star(g, 31, 24, 9, '#8a8492'); star(g, 28, 21, 9, '#2a2230'); blob(g, 0, 0, 20, '#0d0911');
+    g.strokeStyle = '#6b6474'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 19, .5, 2.6); g.stroke();
+    g.strokeStyle = '#2a2230'; g.lineWidth = 2; for (const a of [.3, 2.2, 4.1]) { g.beginPath(); g.moveTo(26 * Math.cos(a), 26 * Math.sin(a)); g.lineTo(36 * Math.cos(a + .1), 36 * Math.sin(a + .1)); g.lineTo(41 * Math.cos(a - .1), 41 * Math.sin(a - .1)); g.stroke(); }
+  },
   cone() { g.fillStyle = '#0003'; g.fillRect(-8, -6, 24, 24); drawCone(1); },
   wrench() {
     const s = 1.1 + Math.sin(performance.now() / 180) * .1; g.scale(s, s);
@@ -98,21 +108,43 @@ export function follow(dt) {
 function paintOnce() {
   if (game.track.img) return;
   game.track.img = paintTrack(game.track, game.track.pts, game.track.jumps);
+  const c = game.track.img.getContext('2d');
+  for (const d of game.track.decks) drawDeck(c, deckPoints(d));
   document.body.style.background = game.track.ground;
 }
+/* Objetos y coches de un nivel: debajo de los puentes y túneles, o al aire libre */
+function drawLevel(below) {
+  const here = idx => (covering(idx) !== undefined) === below, t = game.track;
+  t.items.filter(i => i.type !== 'tornado' && here(i.idx)).forEach(drawItem);
+  t.cars.filter(c => !waiting(c) && here(c.idx)).sort((a, b) => a.air - b.air).forEach(drawCar);
+}
+function drawWorld() {
+  const t = game.track;
+  g.drawImage(t.img, 0, 0);
+  if (t.covers.length) { drawLevel(true); t.covers.forEach(c => drawCover(g, c)); }
+  for (const l of t.loose) { g.save(); g.translate(l.x, l.y); g.rotate(l.ang + l.t); drawCone(Math.min(1, l.t)); g.restore(); }
+  drawLevel(false);
+  t.items.filter(i => i.type === 'tornado').forEach(drawItem);
+}
 export function render(dt) {
-  paintOnce();
+  paintOnce(); fadeCovers(dt);
+  if (game.scene) { drawScene(dt); return; }
   const v = follow(dt);
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = game.track.ground; g.fillRect(0, 0, vw, vh);
   g.setTransform(dpr * v.zoom, 0, 0, dpr * v.zoom, dpr * v.x, dpr * v.y);
-  g.drawImage(game.track.img, 0, 0);
-  game.track.items.filter(i => i.type !== 'tornado').forEach(drawItem);
-  for (const l of game.track.loose) { g.save(); g.translate(l.x, l.y); g.rotate(l.ang + l.t); drawCone(Math.min(1, l.t)); g.restore(); }
-  game.track.cars.filter(c => !waiting(c)).sort((a, b) => a.air - b.air).forEach(drawCar);
-  game.track.items.filter(i => i.type === 'tornado').forEach(drawItem);
+  drawWorld();
+  if (game.track.night) drawNight(g, v, vw, vh, dpr);
   const wrecked = game.track.cars.filter(c => c.wreck);
   wrecked.forEach(drawBlast); wrecked.forEach(drawHeli);
   if (game.state !== 'menu') { drawMap(); drawHud(); }
+}
+/* El podio ocupa lo que deja libre el panel: encima en vertical, a la izquierda en horizontal */
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function drawScene(dt) {
+  game.scene.t = still.matches ? 1 : game.scene.t + dt;
+  const p = $('panel').getBoundingClientRect(), side = p.left > 40 && p.top < 150;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawPodium(g, side ? p.left : vw, side ? vh : p.top, game.scene);
 }
 function drawMap() {
   const s = 124 / W; g.setTransform(dpr, 0, 0, dpr, dpr * (vw - 136 - inset.right), dpr * (68 + inset.top));
@@ -127,8 +159,9 @@ function drawHud() {
   setText('pos', place() + 'º');
   setText('lap', `Vuelta ${Math.max(1, Math.min(LAPS, Math.floor(game.track.me.prog / n) + 1))}/${LAPS}`);
   setText('time', fmt(game.track.me.done || game.clock));
-  $('keys').hidden = !game.cup;
+  $('keys').hidden = !game.cup && !game.run;
   if (game.cup) setText('keys', `Llaves ${game.cup.keys + game.track.keys}`);
+  if (game.run) setText('keys', `Circuito ${game.run.round + 1}/${TRACKS.length}`);
   setText('msg', game.count > 0 ? String(Math.ceil(game.count)) : game.clock < .8 && game.state === 'race' ? '¡Ya!' : '');
 }
 export function lookAtMe() { cam.x = game.track.me.x; cam.y = game.track.me.y; }

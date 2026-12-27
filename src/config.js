@@ -7,11 +7,14 @@ export const THEMES = {
   nieve: { ground: '#dfeaf2', dark: '#c6d8e6', road: '#5b6478', pit: '#1d4f80', prop: 'pine' },
   playa: { ground: '#f0d48f', dark: '#e0c074', road: '#6a6470', pit: '#1f9ec4', prop: 'palm' },
   otono: { ground: '#b98f35', dark: '#a67d28', road: '#57505a', pit: '#2b2118', prop: 'maple' },
-  volcan: { ground: '#7a4038', dark: '#64312c', road: '#4a4650', pit: '#ff6a1a', prop: 'rock' }
+  volcan: { ground: '#7a4038', dark: '#64312c', road: '#4a4650', pit: '#ff6a1a', prop: 'rock' },
+  valle: { ground: '#7fa04e', dark: '#6f8f42', road: '#5a5560', pit: '#2b6fb5', prop: 'tree', river: '#3d8fd6' },
+  noche: { ground: '#3d5a48', dark: '#34503f', road: '#55515c', pit: '#101426', prop: 'pine', night: true }
 };
 export const CRASH = { drop: 2.3, end: 3.6 };   // segundo en que el helicóptero suelta el coche y fin del vuelo
 export const JUMP = { gap: 100, steps: 5, air: .42, ramp: 46 };   // ancho del foso (px y puntos de pista) y segundos de vuelo: hay que ir a gap / air = 238 px/s
 export const CONE = { steps: 20, drag: 1.75, wait: 10 };          // largo de la fila, freno de llevar uno debajo y segundos hasta reponerlo
+export const COVER = { wait: 1.5, see: .3, bridge: 8 };          // segundos parado debajo hasta ver a través, opacidad entonces y medio largo del puente (puntos)
 export const COLORS = ['#e3262e', '#2462d8', '#ffc917', '#8a35b8'];
 export const NAMES = ['Tú', 'Azul', 'Amarillo', 'Morado'];
 export const POINTS = [10, 6, 4, 2];
@@ -21,12 +24,14 @@ export const UPGRADES = [
   ['Motor', 'Más velocidad punta'], ['Transmisión', 'Acelera antes'], ['Neumáticos', 'Más agarre, también fuera'],
   ['Dirección', 'Gira más rápido'], ['Chasis', 'Aguanta golpes y suelta antes los conos'], ['Turbo', 'Las estrellas duran más']
 ];
-export const MODES = ['Carrera suelta', 'Campeonato'];
+export const MODES = ['Carrera suelta', 'Campeonato', 'Eliminación'];
 // pace: velocidad de los rivales; slips: despistes por segundo
 export const LEVELS = [{ name: 'Fácil', pace: .86, slips: .06 }, { name: 'Normal', pace: 1, slips: .018 }, { name: 'Difícil', pace: 1.08, slips: .008 }];
-export const RADIUS = { oil: 24, water: 34, mud: 36, star: 24, tornado: 26, cone: 19, wrench: 26 };
+export const RADIUS = { oil: 24, water: 34, mud: 36, star: 24, tornado: 26, cone: 19, wrench: 26, hole: 21 };
 
 export const mod = (a, n) => ((a % n) + n) % n;
 export const angDiff = (a, b) => mod(a - b + Math.PI, 2 * Math.PI) - Math.PI;
+/* Distancia en puntos de pista entre dos sitios, por el camino más corto */
+export const gapOf = (a, b, n) => Math.min(mod(a - b, n), mod(b - a, n));
 export function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
 export const NO_UPGRADES = UPGRADES.map(() => 0);

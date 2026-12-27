@@ -2,11 +2,12 @@ import { beep } from './audio.js';
 import { CONE, CRASH, EDGE, HALF, JUMP, LAPS, PHYS, RADIUS, mod } from './config.js';
 import { aiControl, slipUp } from './rivals.js';
 import { game } from './state.js';
-import { moveKey } from './track.js';
+import { moveKey, sameLevel } from './track.js';
 
 function surface(car) {
   let drag = (car.dist > HALF ? car.tune.grass : 0) + (car.cone > 0 ? CONE.drag : 0), grip = car.tune.grip;
   for (const it of game.track.items) {
+    if (!sameLevel(it.idx, car.idx)) continue;
     if (it.type !== 'water' && it.type !== 'mud' || Math.hypot(it.x - car.x, it.y - car.y) > RADIUS[it.type]) continue;
     if (it.type === 'water') { grip = car.tune.wet; drag += .3; } else drag += 2;
   }
@@ -96,20 +97,22 @@ function spinOut(car) {
 }
 const TOUCH = {
   oil: spinOut, tornado: spinOut,
+  hole(car) { if (car.safe <= 0) crash(car, true); },
   star(car, it) { car.boost = car.tune.boost; it.wait = 5; if (car.human) beep(880, .15); },
   cone(car, it) { it.wait = CONE.wait; if (car.cone <= 0) { car.cone = car.tune.cone; if (car.human) beep(200, .25); } },
   wrench(car, it) { if (!car.human) return; game.track.keys++; it.wait = 4; moveKey(it); beep(990, .12); }
 };
 export function touchItems(car) {
   for (const it of game.track.items) {
-    if (TOUCH[it.type] && it.wait <= 0 && Math.hypot(it.x - car.x, it.y - car.y) <= RADIUS[it.type]) TOUCH[it.type](car, it);
+    if (waiting(car)) return;
+    if (TOUCH[it.type] && it.wait <= 0 && sameLevel(it.idx, car.idx) && Math.hypot(it.x - car.x, it.y - car.y) <= RADIUS[it.type]) TOUCH[it.type](car, it);
   }
 }
 function bumpCars() {
   const cs = game.track.cars.filter(c => !waiting(c) && c.air <= 0);
   for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
     const a = cs[i], b = cs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-    if (d >= 30) continue;
+    if (d >= 30 || !sameLevel(a.idx, b.idx)) continue;
     const ux = dx / d, uy = dy / d, gap = (30 - d) / 2, rel = (a.vx - b.vx) * ux + (a.vy - b.vy) * uy;
     a.x -= ux * gap; a.y -= uy * gap; b.x += ux * gap; b.y += uy * gap;
     if (rel > 0) { const k = rel * .7; a.vx -= k * ux; a.vy -= k * uy; b.vx += k * ux; b.vy += k * uy; }
