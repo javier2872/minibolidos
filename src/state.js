@@ -2,25 +2,41 @@ import { MODES } from './config.js';
 import { TRACKS } from './tracks.js';
 
 export const store = {
-  get(k) { try { return localStorage.getItem('minibolidos-' + k); } catch { return null; } }, // almacenamiento bloqueado: se juega sin guardar
-  set(k, v) { try { localStorage.setItem('minibolidos-' + k, v); } catch { /* igual: no es imprescindible */ } }
+  get(k) {
+    try {
+      return localStorage.getItem('minibolidos-' + k);
+    } catch {
+      return null; // almacenamiento bloqueado: se juega sin guardar
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem('minibolidos-' + k, v);
+    } catch {
+      /* igual: no es imprescindible */
+    }
+  },
 };
-export const saved = (k, max, def) => { const v = store.get(k); return v === null ? def : Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)); };
+export const saved = (k, max, def) => {
+  const v = store.get(k);
+  return v === null ? def : Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+};
 export const game = {
   trackId: saved('track', TRACKS.length - 1, 0),
   mode: saved('mode', MODES.length - 1, 0),
   level: saved('level', 2, 1),
-  cup: null,        // campeonato en curso
-  run: null,        // eliminación en curso
-  scene: null,      // podio o llanto tras la carrera
+  cup: null, // campeonato en curso
+  run: null, // eliminación en curso
+  scene: null, // podio o llanto tras la carrera
   control: null,
   onFinish: null,
-  onBeep() {},      // sonido de lo que pasa en la carrera: tono, duración
+  /** @type {(freq: number, len: number) => void} */
+  onBeep: () => {}, // sonido de lo que pasa en la carrera: tono, duración
   track: null,
   state: 'menu',
   clock: 0,
   count: 0,
   lapStart: 0,
   bestLap: Infinity,
-  paused: false
+  paused: false,
 };

@@ -11,7 +11,11 @@ store.get = k => saved.get(k) ?? null;
 store.set = (k, v) => saved.set(k, String(v));
 const order = whos => whos.map(who => ({ who }));
 
-beforeEach(() => { saved.clear(); game.cup = newCup(); game.track = { keys: 0 }; });
+beforeEach(() => {
+  saved.clear();
+  game.cup = newCup();
+  game.track = { keys: 0 };
+});
 
 test('un campeonato son 9 circuitos distintos, de menos a más difícil', () => {
   for (let i = 0; i < 200; i++) {
@@ -38,7 +42,10 @@ test('los puntos y las llaves dependen del puesto', () => {
 test('a igualdad de puntos va delante el mejor de la última carrera', () => {
   award(1, order([0, 1, 2, 3]));
   award(2, order([1, 0, 2, 3]));
-  assert.deepEqual(standings().map(e => e.who), [1, 0, 2, 3]);
+  assert.deepEqual(
+    standings().map(e => e.who),
+    [1, 0, 2, 3],
+  );
 });
 
 test('el guardado se recupera igual y desaparece al terminar', () => {
@@ -50,7 +57,17 @@ test('el guardado se recupera igual y desaparece al terminar', () => {
 
 test('un guardado dañado o manipulado se descarta', () => {
   const good = newCup();
-  for (const bad of ['{', '[]', '5', '{"race":0}', { ...good, race: 9 }, { ...good, level: 7 }, { ...good, keys: -1 }, { ...good, up: [9, 0, 0, 0, 0, 0] }, { ...good, order: [99] }]) {
+  for (const bad of [
+    '{',
+    '[]',
+    '5',
+    '{"race":0}',
+    { ...good, race: 9 },
+    { ...good, level: 7 },
+    { ...good, keys: -1 },
+    { ...good, up: [9, 0, 0, 0, 0, 0] },
+    { ...good, order: [99] },
+  ]) {
     store.set('cup', typeof bad === 'string' ? bad : JSON.stringify(bad));
     assert.equal(loadCup(), null, JSON.stringify(bad));
   }
@@ -66,7 +83,13 @@ test('mejorar cuesta llaves y tiene tope', () => {
 });
 
 test('cada mejora va en la dirección que promete', () => {
-  const base = makeTune(NO_UPGRADES, 1), best = UPGRADES.map((_, i) => makeTune(NO_UPGRADES.map((z, k) => (k === i ? 4 : z)), 1));
+  const base = makeTune(NO_UPGRADES, 1),
+    best = UPGRADES.map((_, i) =>
+      makeTune(
+        NO_UPGRADES.map((z, k) => (k === i ? 4 : z)),
+        1,
+      ),
+    );
   const top = t => t.gas / t.drag;
   assert.ok(top(best[0]) > top(base));
   assert.ok(best[1].gas > base.gas && Math.abs(top(best[1]) - top(base)) < 1e-9);

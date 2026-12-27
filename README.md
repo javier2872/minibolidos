@@ -20,6 +20,8 @@ Necesita Node 24 y Python 3.
 npm ci
 npm run build      # monta www/
 npm run lint
+npm run format     # formato automático (Prettier); npm run format:check solo lo mira
+npm run typecheck  # tipos (TypeScript, sin cambiar el código)
 npm run test:unit  # reglas del juego, sin navegador
 pip install -r tests/requirements.txt && python3 -m playwright install chromium
 npm test

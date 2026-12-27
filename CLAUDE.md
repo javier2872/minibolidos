@@ -15,7 +15,7 @@
 
 ## Normas
 
-- Un cambio está hecho si pasan `npm run build`, `npm run lint` y `npm test`.
+- Un cambio está hecho si pasan `npm run build`, `npm run lint`, `npm run format:check`, `npm run typecheck` y `npm test`. Antes de subir, `npm run format`.
 - Cada fallo corregido lleva una prueba que antes fallaba. Complejidad máxima por función: 10.
 - Los cambios visuales se enseñan en imagen antes de subirlos.
 - Cada commit lleva una descripción de lo hecho y, si hace falta, se actualiza esta bitácora.
@@ -57,4 +57,4 @@
 - 2026-12-26: podio y llanto al terminar, modo eliminación, agujeros, circuito con puentes y túneles (El Nudo) y circuito de noche (Medianoche).
 - 2026-12-26: dos circuitos nocturnos más: Luna Llena y Las Farolas.
 - 2026-12-26: música de trance progresivo en menús y carreras.
-- 2026-12-27: revisión de código: tiempos de 60 segundos, llaves y circuito del marcador al llegar, teclas en pausa; la física no conoce el sonido; CSP, Dependabot y APK sin depuración.
+- 2026-12-27: revisión de código: tiempos de 60 segundos, llaves y circuito del marcador al llegar, teclas en pausa; la física no conoce el sonido; CSP, Dependabot y APK sin depuración; formato automático (Prettier) y tipos (TypeScript, `jsconfig.json`).

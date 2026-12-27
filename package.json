@@ -7,6 +7,9 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.js\" \"tools/**/*.mjs\" \"tests/**/*.mjs\" eslint.config.mjs",
+    "format:check": "prettier --check \"src/**/*.js\" \"tools/**/*.mjs\" \"tests/**/*.mjs\" eslint.config.mjs",
+    "typecheck": "tsc -p jsconfig.json",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test": "npm run test:unit && python3 tests/test_game.py"
   },
@@ -19,6 +22,8 @@
     "@eslint/js": "^10.0.1",
     "@fontsource/jersey-10": "^5.0.0",
     "eslint": "^10.17.0",
-    "globals": "^17.15.1"
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
   }
 }

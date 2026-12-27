@@ -7,26 +7,55 @@ import { TRACKS } from './tracks.js';
 
 /* Lo que cambia el taller. up: niveles 0 a 4 de cada mejora, en el orden de UPGRADES */
 export function makeTune([motor, gears, tyres, wheel, chassis, turbo], pace) {
-  const quick = 1 + .1 * gears;
+  const quick = 1 + 0.1 * gears;
   return {
-    gas: PHYS.gas * pace * quick, drag: PHYS.drag * quick * (1 - .035 * motor),
-    grip: PHYS.grip * (1 + .15 * tyres), wet: 1 + .5 * tyres, grass: 2.4 * (1 - .12 * tyres),
-    steer: PHYS.steer * (1 + .05 * wheel), crash: 150 + 22 * chassis, cone: 300 * (1 - .15 * chassis),
-    spin: .9 * (1 - .12 * chassis), boost: 1.5 + .35 * turbo
+    gas: PHYS.gas * pace * quick,
+    drag: PHYS.drag * quick * (1 - 0.035 * motor),
+    grip: PHYS.grip * (1 + 0.15 * tyres),
+    wet: 1 + 0.5 * tyres,
+    grass: 2.4 * (1 - 0.12 * tyres),
+    steer: PHYS.steer * (1 + 0.05 * wheel),
+    crash: 150 + 22 * chassis,
+    cone: 300 * (1 - 0.15 * chassis),
+    spin: 0.9 * (1 - 0.12 * chassis),
+    boost: 1.5 + 0.35 * turbo,
   };
 }
 /* En el campeonato los rivales también mejoran; en la eliminación empiezan más flojos y aprietan poco a poco */
 function rivalPace() {
-  if (game.cup) return rules().pace * (.95 + .019 * game.cup.race);
-  return rules().pace * (game.run ? .9 + .007 * rounds() : 1);
+  if (game.cup) return rules().pace * (0.95 + 0.019 * game.cup.race);
+  return rules().pace * (game.run ? 0.9 + 0.007 * rounds() : 1);
 }
 export function makeCar(who, slot) {
-  const n = game.track.pts.length, back = 4 + Math.floor(slot / 2) * 4, p = game.track.pts[n - back], off = slot % 2 ? 26 : -26;
-  const skill = [.9, .93, .97, .95][who];
+  const n = game.track.pts.length,
+    back = 4 + Math.floor(slot / 2) * 4,
+    p = game.track.pts[n - back],
+    off = slot % 2 ? 26 : -26;
+  const skill = [0.9, 0.93, 0.97, 0.95][who];
   return {
-    who, color: COLORS[who], human: false, x: p.x + p.nx * off, y: p.y + p.ny * off, ang: p.ang, vx: 0, vy: 0,
-    idx: n - back, prog: -back, dist: 0, spin: 0, boost: 0, safe: 0, air: 0, cone: 0, laps: 0, wreck: null, slip: 0, slipDir: 1,
-    lane: [-5, 24, -24, 10][who], done: 0, tune: makeTune(who === 0 && game.cup ? game.cup.up : NO_UPGRADES, who === 0 && game.cup ? 1 : skill * rivalPace())
+    who,
+    color: COLORS[who],
+    human: false,
+    x: p.x + p.nx * off,
+    y: p.y + p.ny * off,
+    ang: p.ang,
+    vx: 0,
+    vy: 0,
+    idx: n - back,
+    prog: -back,
+    dist: 0,
+    spin: 0,
+    boost: 0,
+    safe: 0,
+    air: 0,
+    cone: 0,
+    laps: 0,
+    wreck: null,
+    slip: 0,
+    slipDir: 1,
+    lane: [-5, 24, -24, 10][who],
+    done: 0,
+    tune: makeTune(who === 0 && game.cup ? game.cup.up : NO_UPGRADES, who === 0 && game.cup ? 1 : skill * rivalPace()),
   };
 }
 export function loadTrack(id) {
@@ -39,7 +68,11 @@ export function loadTrack(id) {
   game.track.jumps = list.filter(i => i[0] === 'jump').map(makeJump);
   game.track.cones = list.filter(i => i[0] === 'cones').map(([, t, side]) => ({ idx: pointAt(t), side }));
   game.track.items = list.flatMap(makeItems);
-  for (let i = 0; game.cup && i < KEYS_ON_TRACK; i++) { const key = itemAt('wrench', 0, 0); moveKey(key); game.track.items.push(key); }
+  for (let i = 0; game.cup && i < KEYS_ON_TRACK; i++) {
+    const key = itemAt('wrench', 0, 0);
+    moveKey(key);
+    game.track.items.push(key);
+  }
   if (game.run) addObstacles(rounds());
   resetRace();
 }
@@ -48,9 +81,12 @@ export function resetRace() {
   const grid = game.cup && game.cup.race > 0 ? standings().map(e => e.who) : [3, 2, 1, 0];
   game.track.cars = grid.map(makeCar);
   game.track.me = game.track.cars.find(c => c.who === 0);
-  game.track.keys = 0; game.track.loose = [];
+  game.track.keys = 0;
+  game.track.loose = [];
   for (const it of game.track.items) it.wait = 0;
-  game.clock = 0; game.lapStart = 0; game.bestLap = Infinity;
+  game.clock = 0;
+  game.lapStart = 0;
+  game.bestLap = Infinity;
 }
 export const ranking = () => [...game.track.cars].sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.prog - a.prog);
 export const place = () => 1 + ranking().indexOf(game.track.me);

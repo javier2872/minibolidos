@@ -7,7 +7,8 @@ const RULES = ['config', 'tracks', 'state', 'track', 'cars', 'rivals', 'physics'
 
 test('las reglas solo importan otras reglas, nada de la pantalla ni del sonido', () => {
   for (const name of RULES)
-    for (const [, from] of read(`src/${name}.js`).matchAll(/from '\.\/(\w+)\.js'/g)) assert.ok(RULES.includes(from), `${name} importa ${from}`);
+    for (const [, from] of read(`src/${name}.js`).matchAll(/from '\.\/(\w+)\.js'/g))
+      assert.ok(RULES.includes(from), `${name} importa ${from}`);
 });
 
 test('compilación: acciones y navegador con versión exacta, y APK firmado y sin depuración', () => {
