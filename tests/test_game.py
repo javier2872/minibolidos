@@ -264,6 +264,13 @@ def test_tracks(page):
 END_AT = """pos=>{seed(2);loadTrack(0);startRace();count=0;clock=60;bestLap=20;const o=[3,2,1].slice(0,pos-1).concat(0,[3,2,1].slice(pos-1));track.cars.forEach(c=>{c.done=50+o.indexOf(c.who)});finish()}"""
 
 
+# con el sello ya puesto: ningún borde de la zona libre se queda sin pintar, ni en pleno temblor
+PAINTED = """()=>{const c=document.createElement('canvas');c.width=390;c.height=420;const g=c.getContext('2d');
+  return ['podium','last','alone'].every((k,i)=>[.5,.96,1,1.1,4].every(t=>[[390,420],[360,360],[390,200],[200,420]].every(([w,h])=>{g.clearRect(0,0,390,420);
+    drawPodium(g,{w,h,notch:0},{pos:[1,4,2][i],lost:i>0,order:[0,1,2,3],t});const d=g.getImageData(0,0,w,h).data;
+    for(let q=0;q<w*h;q++){const x=q%w,y=q/w|0;if((x<2||y<2||x>w-3||y>h-3)&&d[q*4+3]<255)return false}return true})))}"""
+
+
 def test_podium(page):
     page.evaluate('mode=0;goHome()')
     for pos, title in ((1, '¡Ganaste!'), (3, 'Has quedado 3º'), (4, 'Has quedado 4º')):
@@ -271,7 +278,10 @@ def test_podium(page):
         page.wait_for_timeout(1500)
         check(f'puesto {pos}: escena y titular', page.evaluate('scene.pos') == pos and page.inner_text('#title') == title, page.evaluate('scene.order'))
         check('  textos dentro de sus cajas', page.evaluate(FITS))
+        page.wait_for_timeout(3000 if pos == 4 else 0)
         shot(page, f'podio{pos}')
+        check('  la escena que toca', page.evaluate('sceneFor(scene)') == ('podium' if pos <= 3 else 'last'))
+    check('la escena se pinta de lado a lado', page.evaluate(PAINTED))
     page.set_viewport_size({'width': 780, 'height': 360})
     page.wait_for_timeout(200)
     check('podio apaisado: queda sitio a la izquierda del panel', page.evaluate("$('panel').getBoundingClientRect().left>300&&$('quit').getBoundingClientRect().bottom<=innerHeight"))
@@ -295,6 +305,9 @@ def test_elimination(page):
     page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who===2?50:60+c.who});finish()")
     page.wait_for_timeout(1500)
     check('segundo: eliminado y borrado', page.inner_text('#title') == 'Eliminado' and page.evaluate('loadRun()===null&&bestRun()===1'), page.inner_text('#info'))
+    check('  eliminado siendo segundo: llora solo, no en el podio', page.evaluate("scene.lost&&sceneFor(scene)==='alone'"))
+    page.wait_for_timeout(3000)
+    shot(page, 'eliminado')
     page.tap('#go')
     check('empezar de nuevo vuelve al primer circuito', page.evaluate("run.round===0&&state==='race'"))
     page.evaluate("run.round=3;saveRun(run);count=0")

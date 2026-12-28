@@ -22,6 +22,7 @@ export const CRASH = { drop: 2.3, end: 3.6 }; // segundo en que el helicóptero 
 export const JUMP = { gap: 100, steps: 5, air: 0.42, ramp: 46 }; // ancho del foso (px y puntos de pista) y segundos de vuelo: hay que ir a gap / air = 238 px/s
 export const CONE = { steps: 20, drag: 1.75, wait: 10 }; // largo de la fila, freno de llevar uno debajo y segundos hasta reponerlo
 export const COVER = { wait: 1.5, see: 0.3, bridge: 8 }; // segundos parado debajo hasta ver a través, opacidad entonces y medio largo del puente (puntos)
+export const STAMP_HIT = 0.95; // segundo de la escena de derrota en que golpea el sello: a la vez que su sonido
 export const COLORS = ['#e3262e', '#2462d8', '#ffc917', '#8a35b8'];
 export const NAMES = ['Tú', 'Azul', 'Amarillo', 'Morado'];
 export const POINTS = [10, 6, 4, 2];

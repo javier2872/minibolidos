@@ -325,13 +325,14 @@ export function render(dt) {
   }
 }
 /* El podio ocupa lo que deja libre el panel: encima en vertical, a la izquierda en horizontal */
+const STILL = 4.4; // con «reducir movimiento», una imagen fija: el sello ya ha dejado su marca
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 function drawScene(dt) {
-  game.scene.t = still.matches ? 1 : game.scene.t + dt;
+  game.scene.t = still.matches ? STILL : game.scene.t + dt;
   const p = $('panel').getBoundingClientRect(),
     side = p.left > 40 && p.top < 150;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawPodium(g, side ? p.left : vw, side ? vh : p.top, game.scene);
+  drawPodium(g, { w: side ? p.left : vw, h: side ? vh : p.top, notch: inset.top }, game.scene);
 }
 function drawMap() {
   const s = 124 / W;

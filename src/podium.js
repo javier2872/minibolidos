@@ -1,380 +1,188 @@
 import { COLORS, rng } from './config.js';
-import { blob } from './scenery.js';
+import { drawBeaten } from './defeat.js';
+import { celebrate, jump } from './drivers.js';
+import { INK, at, fill, label, line, oval } from './pen.js';
+import { drawStamp, shake } from './stamp.js';
 
-/* Los cuatro pilotos. Tú eres el 0 */
-const LOOKS = [
-  { skin: '#e8ae84', hair: '#4a2c20', style: 'short' },
-  { skin: '#f6cda6', hair: '#e9b74a', style: 'tail' },
-  { skin: '#8a5638', hair: '#1f1620', style: 'curly' },
-  { skin: '#dba27a', hair: '#c4502a', style: 'spiky' },
-];
-const INK = '#1b1420';
-/* joints: hombro, codo y mano (o cadera, rodilla y pie), seguidos: x, y, x, y, x, y */
-function limb(g, joints, color, w = 13) {
-  const [x1, y1, x2, y2, x3, y3] = joints;
-  g.lineCap = g.lineJoin = 'round';
-  for (const [c, k] of [
-    [INK, w + 5],
-    [color, w],
-  ]) {
-    g.strokeStyle = c;
-    g.lineWidth = k;
-    g.beginPath();
-    g.moveTo(x1, y1);
-    g.lineTo(x2, y2);
-    g.lineTo(x3, y3);
-    g.stroke();
-  }
-}
-function box(g, [x, y, w, h], r, color) {
-  g.fillStyle = INK;
-  g.beginPath();
-  g.roundRect(x - 2.5, y - 2.5, w + 5, h + 5, r + 2);
-  g.fill();
+/* Las tres escenas del final. Se dibujan en un plano de 780 de ancho con el centro en x = 390;
+   box: lo que se ve de él, porque el hueco cambia con el móvil y con el panel */
+const MID = 390;
+const PAPER = [...COLORS, '#35c5f0', '#fff'];
+function rect(g, [x, y, w, h], color) {
   g.fillStyle = color;
-  g.beginPath();
-  g.roundRect(x, y, w, h, r);
-  g.fill();
+  g.fillRect(x, y, w, h);
 }
-const HAIR = {
-  short(g) {
-    g.beginPath();
-    g.arc(0, -4, 25, Math.PI * 0.98, Math.PI * 2.02);
-    g.quadraticCurveTo(12, -16, -2, -14);
-    g.quadraticCurveTo(-16, -13, -25, -2);
-    g.fill();
-  },
-  tail(g) {
-    g.beginPath();
-    g.ellipse(-27, 2, 8, 17, 0.4, 0, 7);
-    g.fill();
-    HAIR.short(g);
-  },
-  curly(g) {
-    for (let i = 0; i < 8; i++) {
-      const a = Math.PI * (1 + i / 7);
-      g.beginPath();
-      g.arc(Math.cos(a) * 20, -6 + Math.sin(a) * 18, 10, 0, 7);
-      g.fill();
-    }
-  },
-  spiky(g) {
-    g.beginPath();
-    g.moveTo(-25, -2);
-    for (let i = 0; i <= 6; i++) {
-      g.lineTo(-24 + i * 8, i % 2 ? -18 : -36);
-    }
-    g.lineTo(25, -2);
-    g.quadraticCurveTo(0, -20, -25, -2);
-    g.fill();
-  },
-};
-function eyes(g, sad) {
-  g.strokeStyle = INK;
-  g.lineWidth = 3.4;
-  g.lineCap = 'round';
-  for (const s of [-1, 1]) {
-    g.beginPath();
-    if (sad) g.arc(9 * s, -1, 5, 0.15 * Math.PI, 0.85 * Math.PI);
-    else g.arc(9 * s, 3, 5, 1.12 * Math.PI, 1.88 * Math.PI);
-    g.stroke();
-    if (sad) {
-      g.beginPath();
-      g.moveTo(4 * s, -13);
-      g.lineTo(14 * s, -8);
-      g.stroke();
-    }
-  }
-}
-function mouth(g, sad, t) {
-  g.fillStyle = '#7a1f28';
-  g.beginPath();
-  if (sad) g.ellipse(0, 15, 8, 5 + 2 * Math.sin(t * 9), 0, Math.PI, 0);
-  else g.arc(0, 9, 9, 0, Math.PI);
-  g.closePath();
-  g.fill();
-  g.lineWidth = 2.5;
-  g.strokeStyle = INK;
-  g.stroke();
-  if (!sad) {
-    g.fillStyle = '#ff8a8a';
-    g.beginPath();
-    g.arc(0, 16, 4, Math.PI, 0);
-    g.fill();
-  }
-}
-function drawHead(g, look, sad, t) {
-  blob(g, 0, 0, 27, INK);
-  blob(g, -24, 3, 6, look.skin);
-  blob(g, 24, 3, 6, look.skin);
-  blob(g, 0, 0, 24.5, look.skin);
-  g.fillStyle = look.hair;
-  HAIR[look.style](g);
-  blob(g, -15, 9, 4, '#ff6a5a55');
-  blob(g, 15, 9, 4, '#ff6a5a55');
-  eyes(g, sad);
-  mouth(g, sad, t);
-}
-/* Piloto de pie, con los pies en el origen. up: brazos en alto; bottle: botella en la mano */
-function drawDriver(g, who, t, bottle) {
-  const color = COLORS[who],
-    look = LOOKS[who],
-    hop = Math.abs(Math.sin(t * 5 + who * 1.7)) * 10,
-    swing = Math.sin(t * 10 + who) * 6;
-  g.save();
-  g.translate(0, -hop);
-  limb(g, [-9, -34, -11, -18, -12, -5], color);
-  limb(g, [9, -34, 11, -18, 12, -5], color);
-  box(g, [-20, -8, 16, 8], 3, '#fff6d8');
-  box(g, [4, -8, 16, 8], 3, '#fff6d8');
-  if (bottle) limb(g, [-16, -64, -34, -72, -30 + swing, -98], color);
-  else limb(g, [-16, -64, -36, -78, -34 + swing, -106], color);
-  box(g, [-20, -72, 40, 42], 11, color);
-  g.fillStyle = '#fff6d8';
-  g.fillRect(-3.5, -72, 7, 42);
-  g.fillStyle = INK;
-  g.fillRect(-20, -42, 40, 5);
-  const hand = bottle ? [30, -84] : [34 - swing, -106];
-  limb(g, [16, -64, 36, -72, hand[0], hand[1]], color);
-  blob(g, (bottle ? -30 : -34) + swing, bottle ? -101 : -109, 8, '#fff');
-  blob(g, hand[0], hand[1] - 3, 8, '#fff');
-  g.save();
-  g.translate(0, -94);
-  g.rotate(Math.sin(t * 5 + who) * 0.1);
-  drawHead(g, look, false, t);
-  g.restore();
-  if (bottle) drawBottle(g, hand[0], hand[1] - 4, t);
-  g.restore();
-}
-/* Botella y chorro de espuma: cada gota sigue su parábola y vuelve a salir */
-function drawBottle(g, x, y, t) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(0.5 + Math.sin(t * 14) * 0.12);
-  box(g, [-8, -26, 16, 34], 5, '#1f7a45');
-  box(g, [-4, -44, 8, 20], 2, '#ffc917');
-  g.fillStyle = '#fff6d8';
-  g.fillRect(-8, -16, 16, 12);
-  g.restore();
-  const rand = rng(5);
-  for (let i = 0; i < 70; i++) {
-    const k = (t * 0.9 + rand()) % 1,
-      vx = 40 + rand() * 120,
-      vy = -150 - rand() * 90;
-    if (t < 0.4) continue;
-    blob(g, x + 20 + vx * k, y - 38 + vy * k + 260 * k * k, (1 - k) * (2.5 + rand() * 4) + 1.2, i % 3 ? '#fff' : '#ffeeb0');
-  }
-}
-const BLOCKS = [
-  { x: 0, h: 92, w: 104 },
-  { x: -100, h: 62, w: 96 },
-  { x: 100, h: 42, w: 96 },
-];
-function drawPodiumBlocks(g) {
-  for (const [i, b] of [...BLOCKS.entries()].reverse()) {
-    box(g, [b.x - b.w / 2, -b.h, b.w, b.h], 3, i ? '#fff6d8' : '#ffc917');
-    g.fillStyle = INK;
-    g.font = '52px "Jersey 10","Arial Narrow",Arial,sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(String(i + 1), b.x, -b.h / 2 + 3);
-  }
-}
-function drawConfetti(g, w, h, t) {
+function drawConfetti(g, { left, right, top, bottom }, t) {
   const rand = rng(9);
-  for (let i = 0; i < 90; i++) {
-    const x = rand() * w,
-      y = ((rand() + t * (0.12 + rand() * 0.16)) % 1) * (h + 20) - 10;
+  for (let i = 0; i < 110; i++) {
+    const x = left + rand() * (right - left),
+      y = top - 20 + ((rand() + t * (0.12 + rand() * 0.16)) % 1) * (bottom - top + 40);
     g.save();
-    g.translate(x + Math.sin(t * 2 + i) * 12, y);
+    g.translate(x + Math.sin(t * 2 + i) * 18, y);
     g.rotate(t * 3 + i);
-    g.fillStyle = [...COLORS, '#35c5f0', '#fff'][i % 6];
-    g.fillRect(-4, -2.5, 8, 5);
+    g.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(t * 5 + i)));
+    rect(g, [-9, -5, 18, 10], PAPER[i % 6]);
     g.restore();
   }
 }
-/* Grada con público y focos */
-function drawStands(g, w, h, happy) {
-  const sky = g.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, happy ? '#1c49b8' : '#39405a');
-  sky.addColorStop(1, happy ? '#49b6f2' : '#7f8ba6');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, w, h);
-  if (happy)
-    for (const s of [-1, 1]) {
-      g.fillStyle = '#ffffff1c';
-      g.beginPath();
-      g.moveTo(w / 2 + s * w * 0.55, 0);
-      g.lineTo(w / 2 - s * w * 0.3, h);
-      g.lineTo(w / 2 + s * w * 0.22, h);
-      g.fill();
+function drawLitter(g, { left, right }, colors) {
+  const rand = rng(4);
+  for (let i = 0; i < 34; i++) rect(g, [left + rand() * (right - left), 980 + rand() * 105, 13, 6], colors[i % colors.length]);
+}
+/* Una cuerda de banderines que cuelga. sag: cuánto cae por el centro */
+function drawBunting(g, { left, right }, { y, sag, colors, outline }, t) {
+  const drop = x => y + sag * Math.sin((Math.PI * (x - left)) / (right - left)),
+    count = Math.round((right - left) / 88);
+  let rope = `M${left},${y}`;
+  for (let x = left; x <= right; x += 20) rope += ` L${x},${drop(x)}`;
+  line(g, rope, outline ? INK : '#7a3b56', 4);
+  for (let i = 0; i < count; i++) {
+    const x = left + ((i + 0.5) * (right - left)) / count,
+      sway = Math.sin(t * 4 + i) * 5;
+    fill(g, `M${x - 25},${drop(x - 25)} L${x + 25},${drop(x + 25)} L${x + sway},${drop(x) + 54} Z`, colors[i % 4], outline);
+  }
+}
+const FANS = ['#8fb4e6', '#7da4dc', '#a3c4ee', '#93a8e0'];
+function drawFan(g, x, y, color, cheers) {
+  rect(g, [x - 17, y + 16, 34, 46], color);
+  if (cheers) line(g, `M${x - 14},${y + 22} L${x - 20},${y - 8} M${x + 14},${y + 22} L${x + 20},${y - 8}`, color, 8);
+  oval(g, [x, y + 3, 13], color);
+}
+function drawCrowd(g, { left, right }, t) {
+  const rand = rng(21);
+  rect(g, [left, 600, right - left, 340], '#4d79c4');
+  for (let row = 0; row < 7; row++)
+    for (let x = left - 10 + (row % 2) * 26; x < right + 30; x += 52) {
+      const hop = Math.abs(Math.sin(t * 5 + rand() * 7)) * 8;
+      drawFan(g, x + rand() * 8, 606 + row * 48 - hop, FANS[Math.floor(rand() * 4)], rand() > 0.55);
     }
-  const rand = rng(21),
-    top = h * 0.56;
-  g.fillStyle = happy ? '#1a2f78' : '#343a50';
-  g.fillRect(0, top, w, h - top);
-  for (let y = top + 8; y < h - 26; y += 13)
-    for (let x = -4; x < w; x += 14)
-      blob(
-        g,
-        x + rand() * 7,
-        y + rand() * 5,
-        5,
-        happy
-          ? ['#ffd9b0', '#ff9a6a', '#ffe27a', '#9fdcf5', '#e88ab0'][Math.floor(rand() * 5)]
-          : ['#59617c', '#4a516b', '#6a7290'][Math.floor(rand() * 3)],
-      );
-  g.fillStyle = happy ? '#55515c' : '#4a4854';
-  g.fillRect(0, h - 30, w, 30);
-  g.fillStyle = '#fff';
-  g.fillRect(0, h - 30, w, 4);
 }
-/* Coche de perfil, con el morro a la derecha y las ruedas en el suelo */
-function drawSideCar(g, color) {
-  g.fillStyle = '#0004';
-  g.beginPath();
-  g.ellipse(0, 0, 122, 9, 0, 0, 7);
-  g.fill();
-  g.fillStyle = INK;
-  g.beginPath();
-  g.moveTo(-117, -18);
-  g.lineTo(-114, -57);
-  g.lineTo(-76, -62);
-  g.lineTo(-52, -97);
-  g.lineTo(2, -97);
-  g.lineTo(28, -59);
-  g.lineTo(102, -51);
-  g.lineTo(118, -36);
-  g.lineTo(118, -14);
-  g.lineTo(-117, -14);
-  g.fill();
-  g.fillStyle = color;
-  g.beginPath();
-  g.moveTo(-112, -20);
-  g.lineTo(-109, -53);
-  g.lineTo(-73, -57);
-  g.lineTo(-49, -92);
-  g.lineTo(-1, -92);
-  g.lineTo(25, -55);
-  g.lineTo(100, -47);
-  g.lineTo(113, -34);
-  g.lineTo(113, -18);
-  g.fill();
-  g.fillStyle = '#9fdcf5';
-  g.beginPath();
-  g.moveTo(-64, -58);
-  g.lineTo(-45, -86);
-  g.lineTo(-27, -86);
-  g.lineTo(-27, -58);
-  g.fill();
-  g.beginPath();
-  g.moveTo(-20, -58);
-  g.lineTo(-20, -86);
-  g.lineTo(-4, -86);
-  g.lineTo(15, -58);
-  g.fill();
-  g.fillStyle = '#fff6d8';
-  g.fillRect(-110, -36, 222, 6);
-  box(g, [-122, -76, 34, 7], 2, color);
-  box(g, [-104, -70, 6, 14], 1, INK);
-  blob(g, 106, -38, 6, '#ffc917');
-  for (const x of [-70, 70]) {
-    blob(g, x, -17, 21, INK);
-    blob(g, x, -17, 11, '#c9c2cf');
-    blob(g, x, -17, 4, INK);
+function drawBarrier(g, { left, right }, y, [a, b]) {
+  for (let i = Math.floor(left / 78); i * 78 < right; i++) rect(g, [i * 78, y, 78, 34], mod2(i) ? a : b);
+  line(g, `M${left},${y} L${right},${y} M${left},${y + 34} L${right},${y + 34}`, INK, 6);
+}
+const mod2 = i => Math.abs(i) % 2;
+/* Asfalto con las rayas de la calle */
+function drawRoad(g, { left, right, bottom }, y, [road, dash]) {
+  rect(g, [left, y, right - left, bottom - y + 40], road);
+  for (let i = Math.floor(left / 165); i * 165 < right; i++) rect(g, [30 + i * 165, 1040, 95, 9], dash);
+}
+function drawParty(g, box, t) {
+  rect(g, [box.left, box.top, box.right - box.left, box.bottom - box.top], '#5cc3f2');
+  drawCrowd(g, box, t);
+  drawBarrier(g, box, 930, ['#fff', '#e3262e']);
+}
+const STEP_COLORS = ['#ffc917', '#dfe3ee', '#e0a06a'];
+/* Chorro de champán: cada gota sale de donde estaba la botella en su momento */
+function drawFoam(g, [x, y], scale, t) {
+  const rand = rng(5);
+  for (let i = 0; i < 120; i++) {
+    const age = (t * 0.75 + rand()) % 1,
+      vx = 70 + rand() * 190,
+      vy = -330 - rand() * 170,
+      r = (1 - age) * (5 + rand() * 8) + 2,
+      j = jump(0, t - age / 0.75);
+    oval(g, [x + scale * (61 + 0.62 * vx * age), y + scale * (-250 + 0.62 * (vy * age + 520 * age * age) + j.down - j.up), r * 0.62 * scale], i % 4 ? '#fff' : '#fff0c0'); // prettier-ignore
   }
 }
-/* Sentado en el capó, con las manos en la cara y las lágrimas cayendo */
-function drawCrying(g, t) {
-  const color = COLORS[0],
-    sob = Math.abs(Math.sin(t * 6)) * 3;
-  g.save();
-  g.translate(56, -54);
-  limb(g, [-6, -8, 18, -10, 22, 16], color);
-  limb(g, [6, -8, 32, -6, 36, 18], color);
-  box(g, [14, 16, 18, 8], 3, '#fff6d8');
-  box(g, [29, 18, 18, 8], 3, '#fff6d8');
-  g.translate(0, sob);
-  box(g, [-19, -46, 38, 42], 11, color);
-  g.fillStyle = '#fff6d8';
-  g.fillRect(-3, -46, 6, 42);
-  g.save();
-  g.translate(4, -66);
-  g.rotate(0.14 + Math.sin(t * 6) * 0.03);
-  drawHead(g, LOOKS[0], true, t);
-  g.restore();
-  for (const s of [-1, 1]) limb(g, [14 * s, -38, 27 * s + 3, -34, 21 * s + 4, -56], color, 11);
-  blob(g, -17, -59, 7.5, '#fff');
-  blob(g, 25, -59, 7.5, '#fff');
-  const rand = rng(3);
-  for (let i = 0; i < 26; i++) {
-    const s = i % 2 ? 1 : -1,
-      k = (t * 1.1 + rand()) % 1,
-      x = 4 + s * (12 + 34 * k * (0.6 + rand() * 0.7)),
-      y = -62 - 26 * k + 118 * k * k;
-    g.fillStyle = i % 3 ? '#5cc4ff' : '#d8f3ff';
-    g.beginPath();
-    g.ellipse(x, y, 3.2, 4.8, -s * 0.4, 0, 7);
-    g.fill();
+/* steps: centro, borde de arriba y ancho de cada escalón, del primero al tercero; scale: la de los pilotos; digits: alto de los números */
+function drawWinners(g, { steps, scale, floor, digits }, order, t) {
+  for (const i of [1, 2, 0]) {
+    const [x, y, w] = steps[i];
+    fill(g, `M${x - w / 2},${y} L${x + w / 2},${y} L${x + w / 2},${floor} L${x - w / 2},${floor} Z`, STEP_COLORS[i], 7);
+    label(g, String(i + 1), [x, y + digits * 1.12, digits]);
   }
-  g.restore();
+  for (const i of [1, 2, 0]) at(g, { x: steps[i][0], y: steps[i][1] - 2, scale }, () => celebrate(g, order[i], i, t));
+  drawFoam(g, steps[0], scale, t);
 }
-/* La nube que solo le llueve a él */
-function drawCloud(g, t) {
-  g.save();
-  g.translate(58 + Math.sin(t) * 4, -212);
-  g.strokeStyle = '#8fd0ff';
-  g.lineWidth = 2.5;
-  const rand = rng(8);
-  for (let i = 0; i < 16; i++) {
-    const x = rand() * 84 - 42,
-      y = 14 + ((rand() + t * 1.6) % 1) * 62;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x - 2, y + 9);
-    g.stroke();
+const FRONT_STAGE = {
+  steps: [
+    [390, 806, 250],
+    [145, 870, 240],
+    [635, 906, 240],
+  ],
+  scale: 1.5,
+  floor: 1018,
+  digits: 84,
+};
+const BACK_STAGE = {
+  steps: [
+    [383, 612, 214],
+    [178, 652, 196],
+    [588, 694, 196],
+  ],
+  scale: 1.06,
+  floor: 967,
+  digits: 46,
+};
+/* Entre los tres primeros: el podio */
+function podiumScene(g, box, { order, t }) {
+  drawParty(g, box, t);
+  drawBunting(g, box, { y: 70, sag: 46, colors: COLORS, outline: 4 }, t);
+  drawBunting(g, box, { y: 150, sag: 46, colors: [...COLORS].reverse(), outline: 4 }, t);
+  rect(g, [box.left, 967, box.right - box.left, 170], '#6b6676');
+  for (let row = 0; row < 2; row++)
+    for (let i = Math.floor(box.left / 39); i * 39 < box.right; i++)
+      rect(g, [i * 39, 1018 + row * 39, 39, 39], mod2(row + i) ? '#fff' : INK);
+  drawWinners(g, FRONT_STAGE, order, t);
+  drawConfetti(g, box, t);
+}
+const beaten = (g, t) => at(g, { x: 618, y: 1010, scale: 1.95 }, () => drawBeaten(g, t));
+/* El último: llora mientras los otros tres lo celebran detrás */
+function lastScene(g, box, { order, t }) {
+  drawParty(g, box, t);
+  drawWinners(g, BACK_STAGE, order, t);
+  drawConfetti(g, box, t);
+  drawRoad(g, box, 967, ['#6b6676', '#9a94a6']);
+  drawLitter(g, box, PAPER);
+  beaten(g, t);
+  drawStamp(g, { x: MID, y: 160, turn: -0.1 }, t);
+}
+const DUSK = ['#b8434f', '#5b4d97', '#d99a45', '#7d3f86'];
+function drawEmptyStands(g, { left, right }) {
+  rect(g, [left, 600, right - left, 330], '#8a4763');
+  for (let row = 0; row < 6; row++) {
+    const y = 616 + row * 52;
+    rect(g, [left, y + 30, right - left, 10], '#74395a');
+    for (let x = left + 12 + (row % 2) * 20; x < right; x += 52) rect(g, [x, y, 32, 30], '#9d5670');
   }
-  const puffs = [
-    [-32, 4, 16],
-    [-10, -8, 22],
-    [16, -4, 20],
-    [38, 6, 14],
-  ];
-  for (const [x, y, r] of puffs) blob(g, x, y, r + 3, INK);
-  for (const [x, y, r] of puffs) blob(g, x, y, r, '#aab2c8');
-  g.restore();
 }
-/* w y h: la zona libre encima del panel. order: los pilotos por orden de llegada */
-export function drawPodium(g, w, h, { pos, order, t }) {
-  const happy = pos <= 3,
-    scale = Math.min(w / 340, h / (happy ? 262 : 268), 1.7);
+/* Eliminado siendo segundo o tercero: no puede estar en el podio y llorando, así que llora solo, al atardecer */
+function aloneScene(g, box, { t }) {
+  const wide = box.right - box.left;
+  rect(g, [box.left, box.top, wide, box.bottom - box.top], '#f7a35c');
+  rect(g, [box.left, 330, wide, 300], '#f58a55');
+  rect(g, [box.left, 480, wide, 150], '#ee7352');
+  oval(g, [560, 560, 92], '#ffe08a');
+  drawBunting(g, box, { y: 70, sag: 120, colors: DUSK, outline: 0 }, t);
+  drawEmptyStands(g, box);
+  drawBarrier(g, box, 870, ['#f6dcc8', '#c23a44']);
+  drawRoad(g, box, 907, ['#5b5064', '#8d8196']);
+  drawLitter(g, box, DUSK);
+  beaten(g, t);
+  drawStamp(g, { x: MID, y: 372, turn: -0.16 }, t);
+}
+/* Lo que tiene que caber de cada escena */
+const SCENES = {
+  podium: { draw: podiumScene, width: 760, top: 290, bottom: 1080 },
+  last: { draw: lastScene, width: 800, top: 26, bottom: 1066 },
+  alone: { draw: aloneScene, width: 800, top: 205, bottom: 1066 },
+};
+export const sceneFor = ({ pos, lost }) => (!lost ? 'podium' : pos > 3 ? 'last' : 'alone');
+/* w y h: la zona libre encima del panel; notch: lo que tapa arriba la cámara. scene.order: los pilotos por orden de llegada */
+export function drawPodium(g, { w, h, notch }, scene) {
+  const { draw, width, top, bottom } = SCENES[sceneFor(scene)],
+    scale = Math.max(0.05, Math.min(w / width, (h - notch) / (bottom - top))),
+    push = scene.lost ? shake(scene.t) : { x: 0, y: 0 };
+  // 20 de más por cada lado: el temblor no enseña el borde
+  const box = { left: MID - w / 2 / scale - 20, right: MID + w / 2 / scale + 20, top: bottom - h / scale - 20, bottom: bottom + 20 };
   g.save();
   g.beginPath();
   g.rect(0, 0, w, h);
   g.clip();
-  drawStands(g, w, h, happy);
-  g.translate(w / 2, h - 14);
+  g.translate(w / 2 + push.x * scale, h + push.y * scale);
   g.scale(scale, scale);
-  if (happy) {
-    drawPodiumBlocks(g);
-    for (const i of [2, 1, 0]) {
-      g.save();
-      g.translate(BLOCKS[i].x, -BLOCKS[i].h);
-      drawDriver(g, order[i], t, i === 0 && pos === 1);
-      g.restore();
-    }
-  } else {
-    drawCloud(g, t);
-    drawSideCar(g, COLORS[0]);
-    drawCrying(g, t);
-  }
+  g.translate(-MID, -bottom);
+  draw(g, box, scene);
   g.restore();
-  if (happy) {
-    g.save();
-    g.beginPath();
-    g.rect(0, 0, w, h);
-    g.clip();
-    drawConfetti(g, w, h, t);
-    g.restore();
-  }
 }

@@ -1,3 +1,4 @@
+import { STAMP_HIT } from './config.js';
 import { game, store } from './state.js';
 
 export let audio = null,
@@ -34,10 +35,29 @@ export function beep(freq, len, delay = 0) {
   o.start(t);
   o.stop(t + len);
 }
-/* Fanfarria en el podio, más larga si se gana; si no, un lamento */
-export function jingle(pos) {
-  const notes = pos === 1 ? [523, 659, 784, 1047, 784, 1047] : pos <= 3 ? [523, 659, 784] : [392, 370, 349, 330];
-  notes.forEach((f, i) => beep(f, pos <= 3 ? 0.18 : 0.4, i * (pos <= 3 ? 0.14 : 0.32)));
+/* Golpe seco del sello: un tono grave que cae en picado */
+function thud(delay) {
+  if (!audio || !soundOn) return;
+  const o = audio.createOscillator(),
+    v = audio.createGain(),
+    t = audio.currentTime + delay;
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(190, t);
+  o.frequency.exponentialRampToValueAtTime(38, t + 0.18);
+  v.gain.setValueAtTime(0.7, t);
+  v.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+  o.connect(v).connect(audio.destination);
+  o.start(t);
+  o.stop(t + 0.35);
+}
+/* Fanfarria en el podio, más larga si se gana; si se pierde, el golpe del sello y un lamento */
+export function jingle({ pos, lost }) {
+  if (lost) {
+    thud(STAMP_HIT);
+    [392, 370, 349, 330].forEach((f, i) => beep(f, 0.4, STAMP_HIT + 0.45 + i * 0.32));
+    return;
+  }
+  (pos === 1 ? [523, 659, 784, 1047, 784, 1047] : [523, 659, 784]).forEach((f, i) => beep(f, 0.18, i * 0.14));
 }
 export function toggleSound() {
   soundOn = !soundOn;

@@ -148,9 +148,10 @@ export function finish() {
   game.state = 'over';
   const record = game.bestLap < old ? 'Es tu nuevo récord.' : `Tu récord es ${fmt(old)}.`,
     times = `Mejor vuelta ${fmt(game.bestLap)}. ${record}`;
-  const scene = { pos, order: order.map(c => c.who), t: 0 };
+  const lost = pos > 3 || (game.run !== null && !passed),
+    scene = { pos, lost, order: order.map(c => c.who), t: 0 };
   setTimeout(() => {
-    jingle(pos);
+    jingle(scene);
     if (game.cup) showCup(pos, times);
     else if (game.run) showRun(pos, passed);
     else showResult(pos, times);
