@@ -230,6 +230,22 @@ def test_hud(page):
     page.evaluate('goHome()')
 
 
+def test_restart(page):
+    page.evaluate("mode=1;cup=newCup();cup.race=6;saveCup();goHome()")
+    page.tap('#restart button')
+    check('un toque en «Empezar uno nuevo» pregunta y no borra', page.evaluate("loadCup()?.race===6") and page.inner_text('#restart button') == '¿Seguro? Toca otra vez', page.inner_text('#restart button'))
+    check('  textos dentro de sus cajas', page.evaluate(FITS))
+    page.wait_for_timeout(3300)
+    check('a los 3 segundos se olvida', page.inner_text('#restart button') == 'Empezar uno nuevo')
+    page.tap('#restart button')
+    page.evaluate('goHome()')
+    page.tap('#restart button')
+    check('al salir y volver hay que confirmar de nuevo', page.evaluate("loadCup()?.race===6"))
+    page.tap('#restart button')
+    check('el segundo toque lo borra', page.evaluate("loadCup()===null&&$('go').textContent==='Empezar campeonato'"))
+    page.evaluate('mode=0;goHome()')
+
+
 def test_csp(page):
     page.evaluate("const s=document.createElement('script');s.textContent='window.hacked=1';document.body.append(s);document.body.insertAdjacentHTML('beforeend','<img src=x onerror=\"window.hacked=2\">')")
     page.wait_for_timeout(200)
@@ -469,6 +485,7 @@ def main():
         test_details(page)
         test_hud(page)
         test_csp(page)
+        test_restart(page)
         test_tracks(page)
         test_jumps(page)
         test_cones(page)

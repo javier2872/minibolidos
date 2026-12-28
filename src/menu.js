@@ -31,6 +31,7 @@ function setScene(scene) {
 }
 function showMenu(screen, title, info, go, action) {
   setScene(null);
+  askRestart(false);
   $('title').textContent = title;
   $('info').textContent = info;
   $('go').textContent = go;
@@ -307,7 +308,21 @@ $('shop').addEventListener('click', e => {
   const b = buttonOf(e);
   if (b) buy(Number(b.dataset.i));
 });
-$('restart').addEventListener('click', () => {
+/* «Empezar uno nuevo» borra lo guardado: el primer toque pregunta y el segundo, antes de 3 s, borra */
+const SURE_MS = 3000;
+let sureTimer = 0;
+function askRestart(sure) {
+  clearTimeout(sureTimer);
+  const b = $('restart').querySelector('button');
+  b.textContent = sure ? '¿Seguro? Toca otra vez' : 'Empezar uno nuevo';
+  b.classList.toggle('sure', sure);
+  if (sure) sureTimer = window.setTimeout(() => askRestart(false), SURE_MS);
+}
+$('restart').addEventListener('click', e => {
+  if (!buttonOf(e)?.classList.contains('sure')) {
+    if (buttonOf(e)) askRestart(true);
+    return;
+  }
   store.set(game.mode === 1 ? 'cup' : 'run', '');
   goHome();
 });

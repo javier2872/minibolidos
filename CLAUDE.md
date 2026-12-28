@@ -41,6 +41,7 @@
 - La vista se queda desde arriba: se descarta la de dentro del coche.
 
 - Seguridad: `tools/build.mjs` pone una política de seguridad de contenido (CSP) en `www/index.html`: solo se ejecutan los módulos de la app, así que en `src/` no valen `onclick="…"` ni código dentro de la página. Va dentro de `<head>` para no bloquear el puente de Capacitor.
+- «Empezar uno nuevo» (campeonato o eliminación a medias) pide un segundo toque antes de 3 s (`askRestart` en `menu`), porque borra lo guardado.
 
 ## Pendiente
 
@@ -58,3 +59,4 @@
 - 2026-12-26: dos circuitos nocturnos más: Luna Llena y Las Farolas.
 - 2026-12-26: música de trance progresivo en menús y carreras.
 - 2026-12-27: revisión de código: tiempos de 60 segundos, llaves y circuito del marcador al llegar, teclas en pausa; la física no conoce el sonido; CSP, Dependabot y APK sin depuración; formato automático (Prettier) y tipos (TypeScript, `jsconfig.json`).
+- 2026-12-27: «Empezar uno nuevo» pregunta antes de borrar el campeonato o la eliminación a medias.
