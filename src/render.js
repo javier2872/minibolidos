@@ -27,14 +27,16 @@ export function resize() {
   view.width = vw * dpr;
   view.height = vh * dpr;
 }
-/** @type {Array<[number, number, number, number, number, string | null]>} */
-const carShape = [
+/** El coche visto desde arriba: x, y, ancho, alto, esquina y color (null: el suyo)
+ * @type {Array<[number, number, number, number, number, string | null]>} */
+export const carShape = [
   [-21, -12, 42, 24, 5, null],
   [-19, -15, 10, 5, 1, '#1b1420'],
   [9, -15, 10, 5, 1, '#1b1420'],
   [-19, 10, 10, 5, 1, '#1b1420'],
   [9, 10, 10, 5, 1, '#1b1420'],
-  [-21, -3, 42, 6, 0, '#ffffffcc'],
+  [-21, -3, 42, 6, 0, '#fff'],
+  ...[-21, -13, 9, 17].map(x => /** @type {[number, number, number, number, number, string]} */ ([x, -3, 4, 6, 0, '#1b1420'])), // franja de cuadros
   [-10, -8, 18, 16, 4, '#1b1420'],
   [2, -7, 5, 14, 2, '#9fdcf5'],
   [-23, -13, 5, 26, 1, '#1b1420'],

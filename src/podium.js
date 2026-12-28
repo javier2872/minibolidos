@@ -1,17 +1,14 @@
 import { COLORS, rng } from './config.js';
 import { drawBeaten } from './defeat.js';
+import { garageScene } from './garage.js';
 import { celebrate, jump } from './drivers.js';
-import { INK, at, fill, label, line, oval } from './pen.js';
+import { INK, at, fill, label, line, oval, rect } from './pen.js';
 import { drawStamp, shake } from './stamp.js';
 
-/* Las tres escenas del final. Se dibujan en un plano de 780 de ancho con el centro en x = 390;
+/* Las escenas de detrás del panel: el garaje y las tres del final. Se dibujan en un plano de 780 de ancho con el centro en x = 390;
    box: lo que se ve de él, porque el hueco cambia con el móvil y con el panel */
 const MID = 390;
 const PAPER = [...COLORS, '#35c5f0', '#fff'];
-function rect(g, [x, y, w, h], color) {
-  g.fillStyle = color;
-  g.fillRect(x, y, w, h);
-}
 function drawConfetti(g, { left, right, top, bottom }, t) {
   const rand = rng(9);
   for (let i = 0; i < 110; i++) {
@@ -105,15 +102,16 @@ const FRONT_STAGE = {
   floor: 1018,
   digits: 84,
 };
+/* Justo detrás del que llora: algo menores que él (1,6), no en miniatura */
 const BACK_STAGE = {
   steps: [
-    [383, 612, 214],
-    [178, 652, 196],
-    [588, 694, 196],
+    [383, 690, 214],
+    [178, 726, 196],
+    [588, 748, 196],
   ],
-  scale: 1.06,
+  scale: 1.3,
   floor: 967,
-  digits: 46,
+  digits: 38,
 };
 /* Entre los tres primeros: el podio */
 function podiumScene(g, box, { order, t }) {
@@ -127,15 +125,16 @@ function podiumScene(g, box, { order, t }) {
   drawWinners(g, FRONT_STAGE, order, t);
   drawConfetti(g, box, t);
 }
-const beaten = (g, t) => at(g, { x: 618, y: 1010, scale: 1.95 }, () => drawBeaten(g, t));
+const beaten = (g, { t, car }) => at(g, { x: 640, y: 1010, scale: 1.6 }, () => drawBeaten(g, t, car));
 /* El último: llora mientras los otros tres lo celebran detrás */
-function lastScene(g, box, { order, t }) {
+function lastScene(g, box, scene) {
+  const { order, t } = scene;
   drawParty(g, box, t);
   drawWinners(g, BACK_STAGE, order, t);
   drawConfetti(g, box, t);
   drawRoad(g, box, 967, ['#6b6676', '#9a94a6']);
   drawLitter(g, box, PAPER);
-  beaten(g, t);
+  beaten(g, scene);
   drawStamp(g, { x: MID, y: 160, turn: -0.1 }, t);
 }
 const DUSK = ['#b8434f', '#5b4d97', '#d99a45', '#7d3f86'];
@@ -148,8 +147,9 @@ function drawEmptyStands(g, { left, right }) {
   }
 }
 /* Eliminado siendo segundo o tercero: no puede estar en el podio y llorando, así que llora solo, al atardecer */
-function aloneScene(g, box, { t }) {
-  const wide = box.right - box.left;
+function aloneScene(g, box, scene) {
+  const { t } = scene,
+    wide = box.right - box.left;
   rect(g, [box.left, box.top, wide, box.bottom - box.top], '#f7a35c');
   rect(g, [box.left, 330, wide, 300], '#f58a55');
   rect(g, [box.left, 480, wide, 150], '#ee7352');
@@ -159,16 +159,21 @@ function aloneScene(g, box, { t }) {
   drawBarrier(g, box, 870, ['#f6dcc8', '#c23a44']);
   drawRoad(g, box, 907, ['#5b5064', '#8d8196']);
   drawLitter(g, box, DUSK);
-  beaten(g, t);
+  beaten(g, scene);
   drawStamp(g, { x: MID, y: 372, turn: -0.16 }, t);
 }
 /* Lo que tiene que caber de cada escena */
 const SCENES = {
   podium: { draw: podiumScene, width: 760, top: 290, bottom: 1080 },
   last: { draw: lastScene, width: 800, top: 26, bottom: 1066 },
+  garage: { draw: garageScene, width: 780, top: 570, bottom: 1090 },
   alone: { draw: aloneScene, width: 800, top: 205, bottom: 1066 },
 };
-export const sceneFor = ({ pos, lost }) => (!lost ? 'podium' : pos > 3 ? 'last' : 'alone');
+export function sceneFor({ garage, pos, lost }) {
+  if (garage) return 'garage';
+  if (!lost) return 'podium';
+  return pos > 3 ? 'last' : 'alone';
+}
 /* w y h: la zona libre encima del panel; notch: lo que tapa arriba la cámara. scene.order: los pilotos por orden de llegada */
 export function drawPodium(g, { w, h, notch }, scene) {
   const { draw, width, top, bottom } = SCENES[sceneFor(scene)],

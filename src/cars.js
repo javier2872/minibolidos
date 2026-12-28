@@ -1,12 +1,13 @@
-import { COLORS, KEYS_ON_TRACK, NO_UPGRADES, PHYS, THEMES } from './config.js';
-import { rules, standings } from './cup.js';
+import { CARS, COLORS, EVEN, KEYS_ON_TRACK, NO_UPGRADES, PHYS, THEMES } from './config.js';
+import { carOf, rules, standings } from './cup.js';
 import { rounds } from './elimination.js';
 import { game } from './state.js';
 import { addObstacles, itemAt, makeCover, makeItems, makeJump, moveKey, pointAt, sampleTrack } from './track.js';
 import { TRACKS } from './tracks.js';
 
 /* Lo que cambia el taller. up: niveles 0 a 4 de cada mejora, en el orden de UPGRADES */
-export function makeTune([motor, gears, tyres, wheel, chassis, turbo], pace) {
+export function makeTune(levels, pace) {
+  const [motor, gears, tyres, wheel, chassis, turbo] = levels;
   const quick = 1 + 0.1 * gears;
   return {
     gas: PHYS.gas * pace * quick,
@@ -21,6 +22,8 @@ export function makeTune([motor, gears, tyres, wheel, chassis, turbo], pace) {
     boost: 1.5 + 0.35 * turbo,
   };
 }
+/* Los puntos del coche y lo comprado en el taller, contados desde el coche normal */
+export const levelsOf = (car, up) => CARS[car].base.map((b, i) => b - EVEN + up[i]);
 /* En el campeonato los rivales también mejoran; en la eliminación empiezan más flojos y aprietan poco a poco */
 function rivalPace() {
   if (game.cup) return rules().pace * (0.95 + 0.019 * game.cup.race);
@@ -31,10 +34,12 @@ export function makeCar(who, slot) {
     back = 4 + Math.floor(slot / 2) * 4,
     p = game.track.pts[n - back],
     off = slot % 2 ? 26 : -26;
-  const skill = [0.9, 0.93, 0.97, 0.95][who];
+  const car = carOf(who),
+    skill = [1, 0.93, 0.97, 0.95][who];
   return {
     who,
-    color: COLORS[who],
+    car,
+    color: COLORS[car],
     human: false,
     x: p.x + p.nx * off,
     y: p.y + p.ny * off,
@@ -55,7 +60,8 @@ export function makeCar(who, slot) {
     slipDir: 1,
     lane: [-5, 24, -24, 10][who],
     done: 0,
-    tune: makeTune(who === 0 && game.cup ? game.cup.up : NO_UPGRADES, who === 0 && game.cup ? 1 : skill * rivalPace()),
+    // la dificultad solo cambia a los rivales
+    tune: makeTune(levelsOf(car, who === 0 && game.cup ? game.cup.up : NO_UPGRADES), who === 0 ? 1 : skill * rivalPace()),
   };
 }
 export function loadTrack(id) {

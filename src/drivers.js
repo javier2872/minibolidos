@@ -12,7 +12,7 @@ export const LOOKS = [
   { suit: '#ffc917', trim: INK, w: 1.14, head: 1.05, jaw: 12.5, smile: true }, // Muelles, el más ancho
   { suit: '#8a35b8', trim: '#ffb84a', w: 1.02, head: 1, jaw: 10.5, smile: false, extra: tape }, // Remiendos, siempre serio
 ];
-export function crack(g) {
+function crack(g) {
   line(g, 'M4,-20 L6,-14 L3,-11 L6,-7', INK, 1.3);
   at(g, { x: -8, y: -11.5, turn: -0.35 }, () => fill(g, 'M-5,-1.8 L5,-1.8 L5,1.8 L-5,1.8 Z', '#f7e3cf', 1.4));
 }

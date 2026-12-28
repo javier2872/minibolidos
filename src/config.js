@@ -24,7 +24,6 @@ export const CONE = { steps: 20, drag: 1.75, wait: 10 }; // largo de la fila, fr
 export const COVER = { wait: 1.5, see: 0.3, bridge: 8 }; // segundos parado debajo hasta ver a través, opacidad entonces y medio largo del puente (puntos)
 export const STAMP_HIT = 0.95; // segundo de la escena de derrota en que golpea el sello: a la vez que su sonido
 export const COLORS = ['#e3262e', '#2462d8', '#ffc917', '#8a35b8'];
-export const NAMES = ['Tú', 'Azul', 'Amarillo', 'Morado'];
 export const POINTS = [10, 6, 4, 2];
 export const CUP_RACES = 9,
   KEYS_ON_TRACK = 4,
@@ -55,3 +54,12 @@ export function rng(seed) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 export const NO_UPGRADES = UPGRADES.map(() => 0);
+/* Los coches, en el orden de COLORS. base: puntos de salida en el orden de UPGRADES, 12 en total. Nadie pasa de 3:
+   los 4 niveles del taller se suman encima. Cada punto vale lo mismo que un nivel; EVEN es el coche normal */
+export const EVEN = 2;
+export const CARS = [
+  { name: 'Topetazo', tone: '#e3262e', about: 'Equilibrado: no destaca en nada, pero no falla.', base: [2, 2, 2, 2, 2, 2] },
+  { name: 'Pluma', tone: '#2462d8', about: 'Sale disparada y gira muy bien, pero aguanta poco.', base: [2, 3, 2, 3, 1, 1] },
+  { name: 'Muelles', tone: '#a87400', about: 'Encaja los golpes y agarra bien, pero le cuesta arrancar.', base: [2, 1, 3, 1, 3, 2] },
+  { name: 'Remiendos', tone: '#8a35b8', about: 'El más rápido en recta, pero se va en las curvas.', base: [3, 2, 1, 1, 2, 3] },
+];

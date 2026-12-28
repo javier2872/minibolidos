@@ -1,5 +1,5 @@
 import { LEVELS } from './config.js';
-import { listOf } from './cup.js';
+import { listOf, validCar } from './cup.js';
 import { game, saved, store } from './state.js';
 import { TRACKS } from './tracks.js';
 
@@ -9,14 +9,17 @@ export function newRun() {
   const order = TRACKS.map((_, id) => ({ id, at: id + 4 * Math.random() }))
     .sort((a, b) => a.at - b.at)
     .map(e => e.id);
-  return { order, round: 0, level: game.level };
+  return { order, round: 0, level: game.level, car: game.car };
 }
 export const rounds = () => game.run.round;
 export const bestRun = () => saved('bestrun', TRACKS.length, 0);
 export const saveRun = run => store.set('run', run && run.round < TRACKS.length ? JSON.stringify(run) : '');
 function validRun(r) {
   return (
-    listOf(r?.order, TRACKS.length, TRACKS.length - 1) && listOf([r.round], 1, TRACKS.length - 1) && listOf([r.level], 1, LEVELS.length - 1)
+    listOf(r?.order, TRACKS.length, TRACKS.length - 1) &&
+    listOf([r.round], 1, TRACKS.length - 1) &&
+    listOf([r.level], 1, LEVELS.length - 1) &&
+    validCar(r)
   );
 }
 export function loadRun() {

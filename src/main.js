@@ -1,7 +1,7 @@
 import { audio, beep, engineSound, startAudio } from './audio.js';
 import { STEP } from './config.js';
 import { humanControl, input, lightPads } from './input.js';
-import { buildTrackButtons, finish, goBack, goHome, pause, showOptions } from './menu.js';
+import { buildCarButtons, buildTrackButtons, finish, goBack, goHome, pause, showOptions } from './menu.js';
 import { playMusic } from './music.js';
 import { tick } from './physics.js';
 import { render, resize } from './render.js';
@@ -52,6 +52,7 @@ game.onFinish = finish;
 game.onBeep = beep;
 resize();
 buildTrackButtons();
+buildCarButtons();
 showOptions();
 goHome();
 requestAnimationFrame(frame);

@@ -1,23 +1,24 @@
 import { engineSound, jingle, soundOn, startAudio, toggleSound } from './audio.js';
 import { loadTrack, place, ranking, resetRace } from './cars.js';
-import { COLORS, COSTS, CUP_RACES, H, KEYS_BONUS, LAPS, LEVELS, MODES, NAMES, THEMES, UPGRADES, W } from './config.js';
-import { award, loadCup, newCup, saveCup, standings, upgrade } from './cup.js';
+import { CARS, COLORS, COSTS, CUP_RACES, H, KEYS_BONUS, LAPS, LEVELS, MODES, THEMES, UPGRADES, W } from './config.js';
+import { award, carOf, loadCup, newCup, saveCup, standings, upgrade } from './cup.js';
 import { $ } from './dom.js';
 import { bestRun, loadRun, newRun, passRound, saveRun } from './elimination.js';
 import { clearInput } from './input.js';
 import { musicOn, toggleMusic } from './music.js';
-import { fmt, lookAtMe } from './render.js';
+import { carShape, fmt, lookAtMe } from './render.js';
 import { game, saved, store } from './state.js';
 import { sampleTrack } from './track.js';
 import { TRACKS } from './tracks.js';
 
 /* Qué partes del panel se ven en cada pantalla */
-const PARTS = ['tracks', 'modes', 'levels', 'table', 'shop', 'prefs', 'restart', 'leave'];
+const PARTS = ['tracks', 'cars', 'stats', 'modes', 'levels', 'table', 'shop', 'prefs', 'restart', 'leave'];
 const SCREENS = {
   home: ['modes', 'levels', 'prefs'],
   saved: ['modes', 'restart', 'prefs'],
   result: ['leave'],
   single: ['tracks', 'modes', 'levels', 'prefs'],
+  pick: ['cars', 'stats', 'leave'],
   table: ['table', 'leave'],
   shop: ['shop', 'leave'],
   pauseSingle: ['tracks', 'leave', 'prefs'],
@@ -35,6 +36,7 @@ function showMenu(screen, title, info, go, action) {
   $('title').textContent = title;
   $('info').textContent = info;
   $('go').textContent = go;
+  $('quit').textContent = screen === 'pick' ? 'Volver' : 'Salir al menú';
   onGo = action;
   for (const id of PARTS) $(id).hidden = !SCREENS[screen].includes(id);
   $('menu').hidden = false;
@@ -53,12 +55,8 @@ export function goHome() {
 }
 const levelName = l => LEVELS[l].name.toLowerCase();
 function homeSingle() {
-  showMenu(
-    'single',
-    'Minibólidos',
-    `${LAPS} vueltas contra tres rivales. Desliza para ver los ${TRACKS.length} circuitos.`,
-    'Correr',
-    startRace,
+  showMenu('single', 'Minibólidos', `${LAPS} vueltas contra tres rivales. Desliza para ver los ${TRACKS.length} circuitos.`, 'Correr', () =>
+    pickCar('Correr', startRace),
   );
 }
 function homeCup() {
@@ -80,13 +78,14 @@ function homeCup() {
       'Minibólidos',
       `${CUP_RACES} circuitos al azar de los ${TRACKS.length}. Recoge llaves en la pista y mejora el coche entre carreras.`,
       'Empezar campeonato',
-      () => {
-        game.cup = newCup();
-        saveCup();
-        startRace();
-      },
+      () => pickCar('Empezar campeonato', beginCup),
     );
 }
+const beginCup = () => {
+  game.cup = newCup();
+  saveCup();
+  startRace();
+};
 const beginRun = () => {
   game.run = newRun();
   startRace();
@@ -112,8 +111,25 @@ function homeRun() {
       'Minibólidos',
       `Solo pasa quien queda primero, y cada circuito trae más obstáculos.${record}`,
       'Empezar eliminación',
-      beginRun,
+      () => pickCar('Empezar eliminación', beginRun),
     );
+}
+/* Elegir coche, antes de empezar en cualquier modo */
+function pickCar(go, start) {
+  showMenu('pick', 'Elige tu coche', '', go, start);
+  setScene({ garage: true, t: 0 });
+  showCar();
+}
+/* Barra de una mejora: puntos del coche, niveles comprados y huecos que aún se pueden llenar en el taller */
+function pips(base, bought = 0) {
+  const kinds = [...Array(base).fill('base'), ...COSTS.map((_, i) => (i < bought ? 'on' : ''))];
+  return `<span class="pips" role="img" aria-label="${base + bought} de ${kinds.length}">${kinds.map(k => `<u class="${k}"></u>`).join('')}</span>`;
+}
+function showCar() {
+  const { name, about, tone, base } = CARS[game.car];
+  $('info').innerHTML = `<span style="color:${tone}">${name}.</span> ${about}`;
+  $('stats').innerHTML = UPGRADES.map(([what], i) => `<dt>${what}</dt><dd>${pips(base[i])}</dd>`).join('');
+  [...$('cars').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === game.car)));
 }
 export function startRace() {
   if (game.cup) loadTrack(game.cup.order[game.cup.race]);
@@ -149,7 +165,7 @@ export function finish() {
   const record = game.bestLap < old ? 'Es tu nuevo récord.' : `Tu récord es ${fmt(old)}.`,
     times = `Mejor vuelta ${fmt(game.bestLap)}. ${record}`;
   const lost = pos > 3 || (game.run !== null && !passed),
-    scene = { pos, lost, order: order.map(c => c.who), t: 0 };
+    scene = { pos, lost, car: game.track.me.car, order: order.map(c => c.car), t: 0 };
   setTimeout(() => {
     jingle(scene);
     if (game.cup) showCup(pos, times);
@@ -196,7 +212,7 @@ function showCup(pos, times) {
   $('table').innerHTML = order
     .map(
       (e, i) =>
-        `<li class="${e.who ? '' : 'me'}" style="--c:${COLORS[e.who]}">${i + 1}º <i></i>${NAMES[e.who]}<b>${e.pts} pt</b><small>+${e.last}</small></li>`,
+        `<li class="${e.who ? '' : 'me'}" style="--c:${COLORS[carOf(e.who)]}">${i + 1}º <i></i>${e.who ? CARS[carOf(e.who)].name : 'Tú'}<b>${e.pts} pt</b><small>+${e.last}</small></li>`,
     )
     .join('');
   if (game.cup.race === CUP_RACES) {
@@ -220,9 +236,8 @@ function showCup(pos, times) {
 export function showShop() {
   $('shop').innerHTML = UPGRADES.map(([name, what], i) => {
     const n = game.cup.up[i],
-      cost = COSTS[n],
-      pips = COSTS.map((_, k) => `<u class="${k < n ? 'on' : ''}"></u>`).join('');
-    return `<button data-i="${i}" ${cost <= game.cup.keys ? '' : 'disabled'}><span>${name}<small>${what}</small></span><em>${pips}</em><b>${cost ? `${cost} llaves` : 'Al máximo'}</b></button>`;
+      cost = COSTS[n];
+    return `<button data-i="${i}" ${cost <= game.cup.keys ? '' : 'disabled'}><span>${name}<small>${what}</small></span>${pips(CARS[carOf(0)].base[i], n)}<b>${cost ? `${cost} llaves` : 'Al máximo'}</b></button>`;
   }).join('');
   showMenu(
     'shop',
@@ -266,6 +281,14 @@ export function buildTrackButtons() {
         .join(' ')}" fill="none" stroke="#1b1420" stroke-width="110" stroke-linejoin="round"/></svg>${t.name}</button>`,
   ).join('');
 }
+export function buildCarButtons() {
+  $('cars').innerHTML = CARS.map(({ name }, i) => {
+    const parts = carShape
+      .map(([x, y, w, h, r, color]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color || COLORS[i]}"/>`)
+      .join('');
+    return `<button data-i="${i}"><svg viewBox="-24 -16 48 32" aria-hidden="true">${parts}</svg>${name}</button>`;
+  }).join('');
+}
 /* El botón que se ha tocado dentro de un grupo, o null */
 const buttonOf = e => /** @type {Element} */ (e.target).closest('button');
 function markTrack() {
@@ -276,6 +299,13 @@ $('tracks').addEventListener('click', e => {
   if (!b) return;
   store.set('track', b.dataset.i);
   goHome();
+});
+$('cars').addEventListener('click', e => {
+  const b = buttonOf(e);
+  if (!b) return;
+  game.car = Number(b.dataset.i);
+  store.set('car', game.car);
+  showCar();
 });
 function segment(id, labels, current, pick) {
   $(id).innerHTML = labels.map((l, i) => `<button class="seg" data-i="${i}" aria-pressed="${i === current}">${l}</button>`).join('');

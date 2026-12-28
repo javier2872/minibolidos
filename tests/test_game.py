@@ -55,8 +55,13 @@ PADS_FIT = "(()=>{const b=['steer','brake','gas'].map(i=>$(i).getBoundingClientR
 RIVALS = """()=>LEVELS.map((_,l)=>{seed(5);level=l;let sum=0,n=0,crashes=0,out=0;for(let rep=0;rep<1;rep++)for(let t=0;t<TRACKS.length;t++){loadTrack(t);track.cars=track.cars.filter(c=>c!==track.me);state='race';const was=new Set();for(let i=0;i<120*200&&track.cars.some(c=>!c.done);i++){tick(STEP);for(const c of track.cars){if(c.wreck&&!was.has(c)){crashes++;was.add(c)}if(!c.wreck)was.delete(c)}}for(const c of track.cars){if(c.done){sum+=c.done;n++}else out++}}return {t:+(sum/n).toFixed(1),crashes,out}})"""
 
 
+def begin(page):
+    page.tap('#go')  # el modo
+    page.tap('#go')  # el coche
+
+
 def test_touch(context, page):
-    page.tap('#go')
+    begin(page)
     page.evaluate('count=0')
     cdp = context.new_cdp_session(page)
     gas, steer = page.locator('#gas').bounding_box(), page.locator('#steer').bounding_box()
@@ -190,7 +195,7 @@ def test_details(page):
     check('la cámara va igual a 60 y a 120 Hz', abs(slow - fast) < 5, [round(slow), round(fast)])
     check('la letra pinta bien el signo º', page.evaluate("(()=>{const c=document.createElement('canvas').getContext('2d');c.font='100px '+getComputedStyle(document.body).fontFamily;return c.measureText('º').actualBoundingBoxDescent<-15})()"))
     check('ninguna llave entre los conos', page.evaluate(KEYS_BEHIND) == 0)
-    page.tap('#go')
+    begin(page)
     page.evaluate('audio.suspend()')
     page.wait_for_timeout(200)
     page.tap('#pause')
@@ -208,7 +213,7 @@ ALL_DONE = "count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60})"
 
 def test_hud(page):
     check('los tiempos nunca llegan a 60 segundos', page.evaluate('[59.97,119.96,59.94,75.25].map(fmt)') == ['1:00.0', '2:00.0', '0:59.9', '1:15.3'], page.evaluate('[59.97,119.96,59.94,75.25].map(fmt)'))
-    page.evaluate(f"store.set('cup','');mode=1;goHome();$('go').click();{ALL_DONE};track.keys=4")
+    page.evaluate(f"store.set('cup','');mode=1;goHome();$('go').click();$('go').click();{ALL_DONE};track.keys=4")
     page.wait_for_timeout(100)
     before = page.evaluate(HUD_KEYS)
     page.evaluate('finish()')
@@ -216,7 +221,7 @@ def test_hud(page):
     check('al cruzar la meta las llaves se cuentan una vez', [before, page.evaluate(HUD_KEYS)] == ['Llaves 4', 'Llaves 7'], page.evaluate(HUD_KEYS))
     page.wait_for_timeout(1200)
     for who, pos in (('1', 'ganar'), ('0', 'perder')):
-        page.evaluate(f"store.set('run','');mode=2;goHome();$('go').click();run.round=18;run.order=TRACKS.map((_,i)=>i);startRace();{ALL_DONE}")
+        page.evaluate(f"store.set('run','');mode=2;goHome();$('go').click();$('go').click();run.round=18;run.order=TRACKS.map((_,i)=>i);startRace();{ALL_DONE}")
         page.evaluate(f"if(!{who})track.me.done=80;finish()")
         page.wait_for_timeout(300)
         check(f'al {pos} el último circuito sigue siendo el 19 de 19', page.evaluate(HUD_KEYS) == 'Circuito 19/19', page.evaluate(HUD_KEYS))
@@ -266,8 +271,8 @@ END_AT = """pos=>{seed(2);loadTrack(0);startRace();count=0;clock=60;bestLap=20;c
 
 # con el sello ya puesto: ningún borde de la zona libre se queda sin pintar, ni en pleno temblor
 PAINTED = """()=>{const c=document.createElement('canvas');c.width=390;c.height=420;const g=c.getContext('2d');
-  return ['podium','last','alone'].every((k,i)=>[.5,.96,1,1.1,4].every(t=>[[390,420],[360,360],[390,200],[200,420]].every(([w,h])=>{g.clearRect(0,0,390,420);
-    drawPodium(g,{w,h,notch:0},{pos:[1,4,2][i],lost:i>0,order:[0,1,2,3],t});const d=g.getImageData(0,0,w,h).data;
+  return ['podium','last','alone','garage'].every((k,i)=>[.5,.96,1,1.1,4].every(t=>[[390,420],[360,360],[390,200],[200,420]].every(([w,h])=>{g.clearRect(0,0,390,420);
+    drawPodium(g,{w,h,notch:0},{garage:i===3,pos:[1,4,2][i],lost:i%3>0,car:i,order:[0,1,2,3],t});const d=g.getImageData(0,0,w,h).data;
     for(let q=0;q<w*h;q++){const x=q%w,y=q/w|0;if((x<2||y<2||x>w-3||y>h-3)&&d[q*4+3]<255)return false}return true})))}"""
 
 
@@ -295,7 +300,7 @@ def test_podium(page):
 def test_elimination(page):
     page.evaluate("store.set('run','');mode=0;goHome()")
     page.tap('#modes button:nth-child(3)')
-    page.tap('#go')
+    begin(page)
     check('eliminación: empieza sin obstáculos de más', page.evaluate("run.round===0&&state==='race'"))
     page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
     page.wait_for_timeout(1500)
@@ -348,7 +353,7 @@ def test_music(page):
     for kind in ('race', 'calm'):
         peak = page.evaluate(LOUD, kind)
         check(f'música {kind}: suena y no satura', .1 < peak < 1.3, round(peak, 2))
-    page.tap('#go')
+    begin(page)
     page.wait_for_timeout(500)
     before = page.evaluate('heard.notes')
     page.wait_for_timeout(500)
@@ -384,11 +389,49 @@ def finish_race(page):
     page.wait_for_timeout(1400)
 
 
+CAR_OF = "track.cars.map(c=>[c.who,c.car,c.color]).sort().map(c=>c.slice(1).join())"
+MODE_STARTED = ('cup===null&&run===null', 'cup!==null', 'run!==null')
+
+
+def test_cars(page):
+    page.evaluate("store.set('cup','');store.set('run','')")
+    for mode, started in enumerate(MODE_STARTED):
+        page.evaluate(f'mode={mode};car=0;goHome()')
+        page.tap('#go')
+        check(f'modo {mode + 1}: primero se elige coche y aún no empieza nada', page.inner_text('#title') == 'Elige tu coche' and page.evaluate("state==='menu'&&cup===null&&run===null&&sceneFor(scene)==='garage'"))
+        page.tap(f'#cars button:nth-child({mode + 2})')
+        check('  se marca y se recuerda', page.evaluate(f"store.get('car')==='{mode + 1}'&&$('cars').children[{mode + 1}].getAttribute('aria-pressed')==='true'"), page.inner_text('#info'))
+        check('  textos dentro de sus cajas', page.evaluate(FITS))
+        page.wait_for_timeout(100)
+        shot(page, f'coche{mode + 2}')
+        page.tap('#go')
+        check('  corre con él y los rivales con los otros tres', page.evaluate(started) and page.evaluate(CAR_OF)[0] == page.evaluate(f"'{mode + 1},'+COLORS[{mode + 1}]") and page.evaluate('new Set(track.cars.map(c=>c.car)).size===4'), page.evaluate(CAR_OF))
+    page.evaluate('mode=0;goHome()')
+    page.tap('#go')
+    check('atrás al elegir coche: vuelve al menú', page.evaluate("goBack()&&$('cars').hidden&&scene===null"))
+    page.evaluate("car=2;loadTrack(0);startRace();count=0;clock=60;track.cars.forEach(c=>{c.done=60-c.who});finish()")
+    page.wait_for_timeout(5000)
+    check('en la derrota sale el piloto elegido', page.evaluate('scene.car===2&&scene.order[3]===2'), page.evaluate('scene.order'))
+    shot(page, 'derrota_coche3')
+    page.set_viewport_size({'width': 780, 'height': 360})
+    page.evaluate('goHome()')
+    page.tap('#go')
+    page.wait_for_timeout(200)
+    shot(page, 'coche_apaisado')
+    check('elegir coche apaisado: se llega a todo', page.evaluate("(()=>{const m=$('menu');m.scrollTop=9999;return $('quit').getBoundingClientRect().bottom<=innerHeight})()"))
+    page.set_viewport_size({'width': 320, 'height': 568})
+    page.wait_for_timeout(200)
+    shot(page, 'coche_pequeno')
+    check('elegir coche en un móvil pequeño: textos dentro de sus cajas', page.evaluate(FITS))
+    page.set_viewport_size({'width': 390, 'height': 760})
+    page.evaluate("store.set('car',0);car=0;store.set('cup','');store.set('run','');mode=0;goHome()")
+
+
 def test_cup(page):
     page.evaluate("seed(11);store.set('cup','');goHome()")
     page.tap('#modes button:nth-child(2)')
     page.tap('#levels button:nth-child(1)')
-    page.evaluate("seed(11);$('go').click()")
+    page.evaluate("seed(11);$('go').click();$('go').click()")
     order = page.evaluate('cup.order')
     check('9 circuitos distintos de los 19', len(set(order)) == 9 and all(0 <= i < 19 for i in order), order)
     check('hay llaves en la pista', page.evaluate("track.items.filter(i=>i.type==='wrench').length===4"))
@@ -423,6 +466,8 @@ def test_shop(page):
     after = page.evaluate('makeCar(0,0).tune')
     check('comprar gasta llaves y mejora el coche', page.evaluate('cup.keys===6&&cup.up[0]===1') and after['gas'] / after['drag'] > before['gas'] / before['drag'])
     page.evaluate('upgrade(0);upgrade(0)')
+    pips = page.evaluate("(()=>{showShop();return ['base','on',''].map(k=>[...$('shop').querySelector('.pips').children].filter(u=>u.className===k).length)})()")
+    check('la barra del taller: puntos del coche, comprados y huecos', pips == [page.evaluate('CARS[cup.car].base[0]'), 2, 2], pips)
     check('sin llaves no se compra', page.evaluate('cup.keys===1&&cup.up[0]===2'))
     gains = page.evaluate("UPGRADES.map((_,i)=>{const u=[...NO_UPGRADES];u[i]=4;return JSON.stringify(makeTune(u,1))!==JSON.stringify(makeTune(NO_UPGRADES,1))})")
     check('las seis mejoras cambian algo', all(gains))
@@ -430,7 +475,7 @@ def test_shop(page):
 
 def test_saved_cup(page):
     page.evaluate("mode=1;goHome()")
-    page.tap('#go')
+    begin(page)
     page.evaluate('count=0')
     page.tap('#pause')
     page.tap('#go')
@@ -456,7 +501,7 @@ def test_menu(page):
     check('recuerda modo y dificultad', page.evaluate('mode===1&&level===0'))
     page.tap('#modes button:nth-child(1)')
     page.tap('#tracks button:nth-child(3)')
-    page.tap('#go')
+    begin(page)
     check('carrera suelta en el circuito elegido', page.evaluate("track.name==='Puerto Blanco'&&cup===null&&state==='race'"))
     page.evaluate('goHome()')
     page.set_viewport_size({'width': 780, 'height': 360})
@@ -506,6 +551,7 @@ def main():
         test_elimination(page)
         test_music(page)
         test_covers_and_night(page)
+        test_cars(page)
         test_cup(page)
         test_saved_cup(page)
         test_menu(page)

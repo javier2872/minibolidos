@@ -1,4 +1,4 @@
-import { MODES } from './config.js';
+import { CARS, MODES } from './config.js';
 import { TRACKS } from './tracks.js';
 
 export const store = {
@@ -25,6 +25,7 @@ export const game = {
   trackId: saved('track', TRACKS.length - 1, 0),
   mode: saved('mode', MODES.length - 1, 0),
   level: saved('level', 2, 1),
+  car: saved('car', CARS.length - 1, 0), // el último elegido
   cup: null, // campeonato en curso
   run: null, // eliminación en curso
   scene: null, // podio o llanto tras la carrera

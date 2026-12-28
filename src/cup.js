@@ -1,8 +1,14 @@
-import { COLORS, COSTS, CUP_RACES, KEYS_BONUS, LEVELS, NO_UPGRADES, POINTS, UPGRADES } from './config.js';
+import { CARS, COLORS, COSTS, CUP_RACES, KEYS_BONUS, LEVELS, NO_UPGRADES, POINTS, UPGRADES } from './config.js';
 import { game, store } from './state.js';
 import { TRACKS } from './tracks.js';
 
-export const rules = () => LEVELS[(game.cup || game.run || game).level];
+const current = () => game.cup || game.run || game;
+export const rules = () => LEVELS[current().level];
+/* Qué coche lleva cada uno: tú, el elegido; los rivales, los otros tres. Los guardados de antes no lo dicen: es el 0 */
+export function carOf(who) {
+  const mine = current().car ?? 0;
+  return who === 0 ? mine : CARS.map((_, i) => i).filter(i => i !== mine)[who - 1];
+}
 
 export function newCup() {
   const ids = TRACKS.map((_, i) => i);
@@ -15,6 +21,7 @@ export function newCup() {
     order: ids.slice(0, CUP_RACES).sort((a, b) => a - b),
     race: 0,
     level: game.level,
+    car: game.car,
     points: zeros,
     last: zeros,
     keys: 0,
@@ -23,6 +30,7 @@ export function newCup() {
 }
 export const saveCup = () => store.set('cup', game.cup.race < CUP_RACES ? JSON.stringify(game.cup) : '');
 export const listOf = (a, len, max) => Array.isArray(a) && a.length === len && a.every(v => Number.isInteger(v) && v >= 0 && v <= max);
+export const validCar = c => listOf([c.car ?? 0], 1, CARS.length - 1);
 function validCup(c) {
   return (
     listOf(c?.order, CUP_RACES, TRACKS.length - 1) &&
@@ -31,7 +39,8 @@ function validCup(c) {
     listOf(c.points, COLORS.length, 999) &&
     listOf(c.last, COLORS.length, 999) &&
     listOf(c.up, UPGRADES.length, COSTS.length) &&
-    listOf([c.keys], 1, 9999)
+    listOf([c.keys], 1, 9999) &&
+    validCar(c)
   );
 }
 export function loadCup() {

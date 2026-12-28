@@ -15,6 +15,10 @@ export function fill(g, d, color, outline = 4.4) {
   g.fillStyle = color;
   g.fill(p);
 }
+export function rect(g, [x, y, w, h], color) {
+  g.fillStyle = color;
+  g.fillRect(x, y, w, h);
+}
 export function line(g, d, color = INK, width = 2) {
   g.lineJoin = g.lineCap = 'round';
   g.strokeStyle = color;
