@@ -37,11 +37,14 @@ test('salto: sin tirones entre fases, tampoco al volver a empezar', () => {
   for (const place of [0, 1, 2]) for (const t of times(2.6, 0.005)) assert.ok(Math.abs(height(place, t + 0.005) - height(place, t)) < 2.5);
 });
 
-test('sello: toca justo en su momento, tiembla solo tras el golpe y al final se va', () => {
-  assert.ok(Math.abs(stampAt(STAMP_HIT).y) < 1e-9 && stampAt(STAMP_HIT).seen);
-  assert.ok(stampAt(STAMP_HIT - 0.2).y < -100);
+test('sello: enseña la goma, gira y toca con la base justo en su momento; tiembla solo tras el golpe y al final se va', () => {
+  const shown = stampAt(STAMP_HIT - 0.7),
+    hit = stampAt(STAMP_HIT);
+  assert.ok(shown.seen && shown.angle === 0 && shown.near > 1.5);
+  assert.ok(hit.seen && Math.abs(hit.angle - Math.PI) < 1e-9 && Math.abs(hit.near - 1) < 1e-9 && Math.abs(hit.x) + Math.abs(hit.y) < 1e-9);
+  assert.ok(stampAt(STAMP_HIT - 0.1).near > 1.1);
   assert.equal(stampAt(4).seen, false);
-  assert.ok(Math.abs(shake(STAMP_HIT - 0.01).y) === 0 && Math.abs(shake(STAMP_HIT + 0.05).y) > 1 && Math.abs(shake(2).y) === 0);
+  assert.ok(Math.abs(shake(STAMP_HIT - 0.01).y) === 0 && Math.abs(shake(STAMP_HIT + 0.05).y) > 1 && Math.abs(shake(3).y) === 0);
 });
 
 test('brazos y piernas: los tramos no cambian de largo aunque la mano no llegue', () => {

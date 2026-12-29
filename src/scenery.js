@@ -133,11 +133,18 @@ function drawScenery(c, t, pts) {
     c.restore();
   }
 }
-const ground = document.createElement('canvas'); // uno solo para todos los circuitos: ocupa 13 MB
-ground.width = W;
-ground.height = H;
+/** @type {HTMLCanvasElement | null} */
+let ground = null; // uno solo para todos los circuitos: ocupa 13 MB
+function groundCanvas() {
+  if (ground) return ground;
+  ground = document.createElement('canvas');
+  ground.width = W;
+  ground.height = H;
+  return ground;
+}
 export function paintTrack(t, pts, jumps) {
-  const c = ground.getContext('2d'),
+  const image = groundCanvas(),
+    c = image.getContext('2d'),
     rand = rng(77);
   c.fillStyle = t.ground;
   c.fillRect(0, 0, W, H);
@@ -154,5 +161,5 @@ export function paintTrack(t, pts, jumps) {
   jumps.forEach(j => drawJump(c, j, t.pit));
   drawStartLine(c, pts[0]);
   drawScenery(c, t, pts);
-  return ground;
+  return image;
 }

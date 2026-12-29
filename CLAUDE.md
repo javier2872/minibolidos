@@ -5,7 +5,7 @@
 - `src/index.html`: estructura y estilos. El código son módulos de JavaScript sin librerías, en `src/`:
   - Datos: `config` (constantes y precios), `tracks` (los 19 circuitos), `state` (partida en curso y ajustes guardados).
   - Reglas, sin pantalla (se prueban con Node): `track` (geometría y objetos), `cars`, `rivals`, `physics`, `cup` (campeonato y mejoras), `elimination`, `score` (partitura).
-  - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `pen` (dibujo con contorno), `drivers` (los pilotos y su celebración), `sidecar` (el coche de perfil), `defeat` (el llanto), `garage` (donde se elige coche), `stamp` (el sello), `podium` (monta las escenas de detrás del panel), `render`, `menu`, `input`, `audio` (efectos), `band` (instrumentos), `music` (cuándo suena), `dom`. `main` lo une todo.
+  - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `pen` (dibujo por bloques), `drivers` (los pilotos y su celebración), `sidecar` (el coche de perfil), `defeat` (el llanto), `garage` (donde se elige coche), `backdrop` (el circuito de frente), `stamp` (el sello), `podium` (monta las escenas de detrás del panel), `render`, `menu`, `input`, `audio` (efectos), `band` (instrumentos), `music` (cuándo suena), `dom`. `main` lo une todo.
 - Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`), el aviso de final (`game.onFinish`) y el sonido (`game.onBeep`). Lo comprueba `tests/unit/rules.test.mjs`.
 - `tools/build.mjs`: copia los módulos a `www/` y mete la letra en la página, para jugar sin conexión.
 - `tools/android.sh`: genera `android/` con Capacitor (no se guarda en git) y copia lo de `mobile/`.
@@ -44,14 +44,15 @@
 - «Empezar uno nuevo» (campeonato o eliminación a medias) pide un segundo toque antes de 3 s (`askRestart` en `menu`), porque borra lo guardado.
 - Tipos: TypeScript 7 activa el modo estricto si no se dice nada; `jsconfig.json` lo deja en `"strict": false`, el nivel de siempre. Activarlo pide anotar todas las funciones (829 avisos).
 
-- Pilotos: cuatro maniquíes de pruebas de choque, siempre en 2D plano (el 3D y las sombras se descartaron). Topetazo (rojo), Pluma (azul), Muelles (amarillo) y Remiendos (morado). Piloto (1,75 m), coche y objetos van siempre a la misma escala dentro de cada escena (`SCALE` en `garage`); los del podio de detrás, solo un poco menores.
+- Estilo único: las escenas de detrás del panel (garaje, podio y derrotas) se ven de frente, pero con las piezas de la carrera: bloques lisos de esquinas redondeadas, sin contorno, sombra suave y los colores de `config`. Se descartaron el dibujo con contorno negro, el 3D y la vista desde arriba para estas escenas.
+- Pilotos: cuatro maniquíes de pruebas de choque: Topetazo (rojo), Pluma (azul), Muelles (amarillo) y Remiendos (morado). Piloto (1,75 m), coche y objetos van siempre a la misma escala dentro de cada escena; los del podio de detrás, solo un poco menores.
+- El podio lleva el paisaje del circuito que se acaba de correr: cielo (`sky` en `THEMES`), árboles, arcén y asfalto. El primero levanta una copa de oro; el segundo y el tercero llevan medalla de plata y de cobre (`PRIZES` en `drivers`), y no hay champán. Los escalones son claros porque ningún piloto ni coche es de ese color.
 - Coches (`CARS` en `config`): se elige antes de empezar en cualquier modo; los rivales llevan los otros tres (`carOf` en `cup`). `who` es el participante (0, tú) y `car`, el coche que lleva. Campeonato y eliminación guardan el suyo.
 - Todos los coches suman 12 puntos y ninguno pasa de 3 en nada: los 4 niveles del taller se suman encima. Una prueba exige menos de un 3 % de diferencia entre ellos en los 19 circuitos.
-- El coche de perfil (`sidecar`) es un cupé de color liso con la franja de cuadros de las pruebas de choque, igual para todos y sin más decoración; la misma franja se ve desde arriba. Su capó no puede cambiar de altura sin mover la derrota, porque el piloto se apoya en él.
+- El coche de perfil (`sidecar`) es un prototipo de carreras de color liso, igual para todos. La franja de cuadros va en los bajos: en la puerta parecía un taxi. Su capó no puede cambiar de altura sin mover la derrota, porque el piloto se apoya en él.
 - La dificultad solo cambia a los rivales: tu coche corre siempre a su ritmo.
 - Escenas del final (`sceneFor` en `podium`): podio si se queda entre los tres primeros; el último llora con los otros tres celebrando detrás; el eliminado segundo o tercero llora solo, porque no puede estar a la vez en el podio.
-- El sello de FAILED golpea en `STAMP_HIT` (`config`), que usan el dibujo y el sonido. Con «reducir movimiento» se ve una imagen fija con la marca puesta.
-- Brazos y piernas son un único contorno (`limb` en `pen`): con tramos solapados, la escena más cargada tardaba el doble en dibujarse.
+- El sello de FAILED marca la puerta del coche del que pierde. La goma está en la base, así que la apoya de frente: entra enseñándola (letras al revés), gira y aprieta. La marca va con fondo claro para leerse en los cuatro colores. Golpea en `STAMP_HIT` (`config`), que usan el dibujo y el sonido. Con «reducir movimiento» se ve una imagen fija con la marca puesta.
 
 ## Pendiente
 
@@ -73,3 +74,4 @@
 - 2026-12-28: TypeScript 7 (pull request 1 de Dependabot).
 - 2026-12-28: los pilotos son maniquíes de pruebas; podio con saltos y champán, derrota llorando sobre el capó con el podio detrás, sello gigante de FAILED con su golpe.
 - 2026-12-28: se elige coche antes de empezar, en un garaje con su piloto, sus fotos y las herramientas; cada coche con sus puntos y margen para mejorar en el taller. Corregido: en carrera suelta y eliminación, tu coche iba un 10 % por debajo y la dificultad también te frenaba a ti.
+- 2026-12-28: garaje, podio y derrotas redibujados con las piezas de la carrera, para que todo parezca el mismo juego; coche de perfil de competición y paisaje de cada circuito en el podio. Copa de oro y medallas de plata y cobre en lugar del champán; el sello de FAILED marca la puerta del coche que pierde.

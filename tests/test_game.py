@@ -271,7 +271,7 @@ END_AT = """pos=>{seed(2);loadTrack(0);startRace();count=0;clock=60;bestLap=20;c
 
 # con el sello ya puesto: ningún borde de la zona libre se queda sin pintar, ni en pleno temblor
 PAINTED = """()=>{const c=document.createElement('canvas');c.width=390;c.height=420;const g=c.getContext('2d');
-  return ['podium','last','alone','garage'].every((k,i)=>[.5,.96,1,1.1,4].every(t=>[[390,420],[360,360],[390,200],[200,420]].every(([w,h])=>{g.clearRect(0,0,390,420);
+  return ['podium','last','alone','garage'].every((k,i)=>[.5,1,1.56,1.6,1.7,4].every(t=>[[390,420],[360,360],[390,200],[200,420]].every(([w,h])=>{g.clearRect(0,0,390,420);
     drawPodium(g,{w,h,notch:0},{garage:i===3,pos:[1,4,2][i],lost:i%3>0,car:i,order:[0,1,2,3],t});const d=g.getImageData(0,0,w,h).data;
     for(let q=0;q<w*h;q++){const x=q%w,y=q/w|0;if((x<2||y<2||x>w-3||y>h-3)&&d[q*4+3]<255)return false}return true})))}"""
 

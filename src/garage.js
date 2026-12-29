@@ -1,181 +1,157 @@
+import { across, odd } from './backdrop.js';
+import { COLORS } from './config.js';
 import { celebrate } from './drivers.js';
-import { INK, at, fill, inside, line, oval, rect } from './pen.js';
-import { drawSideCar } from './sidecar.js';
+import { CREAM, INK, SHADOW, SHINE, STEEL, at, cube, inside, rect } from './pen.js';
+import { blob } from './scenery.js';
+import { drawSideCar, wheel } from './sidecar.js';
 import { game } from './state.js';
 
 /* El taller donde se elige coche: estantería, panel de herramientas, fotos y, delante, el piloto elegido junto a su coche.
-   Todo a la misma escala: el piloto mide 1,75 m, así que un metro son 167 puntos */
-const SCALE = 1.36;
-const STEEL = '#c9ced9',
-  DARK = '#34313c',
-  WOOD = '#b07a45',
-  RED = '#e3262e',
-  SUN = '#ffc917';
-const boxed = (x, y, w, h) => `M${x},${y} L${x + w},${y} L${x + w},${y + h} L${x},${y + h} Z`;
+   Todo a la misma escala: el piloto mide 1,75 m. Suelo en y = 242 */
+const SCALE = 0.665,
+  FLOOR = 242,
+  [RED, BLUE, SUN, PURPLE] = COLORS,
+  GREEN = '#2f9b57',
+  ORANGE = '#f07d1a',
+  WOOD = '#d9a566';
 
 function can(g, x, y, color) {
-  fill(g, boxed(x, y - 34, 26, 34), color, 3);
-  rect(g, [x + 1, y - 24, 24, 11], '#fff6d8');
-  fill(g, boxed(x + 4, y - 39, 18, 5), STEEL, 2.4);
+  rect(g, [x, y - 19, 14, 19], color, 3);
+  rect(g, [x, y - 13, 14, 6], CREAM);
+  rect(g, [x + 2, y - 22, 10, 4], '#c9ced9', 1);
 }
 function crate(g, [x, y, w, h], color) {
-  fill(g, boxed(x, y - h, w, h), color, 3);
-  line(g, `M${x + w / 2 - 9},${y - h + 9} L${x + w / 2 + 9},${y - h + 9}`, INK, 4);
+  rect(g, [x, y - h, w, h], color, 3);
+  rect(g, [x + w / 2 - 8, y - h + 6, 16, 4], INK, 2);
 }
-function tyre(g, x, y, r) {
-  oval(g, [x, y - r, r], '#2a2733', 3.4);
-  oval(g, [x, y - r, r * 0.5], STEEL, 3);
-  oval(g, [x, y - r, r * 0.18], DARK);
-}
-function oilJug(g, x, y) {
-  fill(g, `M${x},${y} L${x},${y - 28} L${x + 12},${y - 40} L${x + 30},${y - 40} L${x + 30},${y} Z`, '#2f9b57', 3);
-  fill(g, boxed(x + 14, y - 47, 12, 7), SUN, 2.4);
-  oval(g, [x + 15, y - 15, 6, 8], '#fff6d8');
-}
-/* Estantería metálica con todo a mano */
+/* Estantería con las ruedas de recambio arriba */
 function drawShelves(g) {
-  at(g, { y: 70 }, () => fillShelves(g));
+  rect(g, [12, 58, 122, FLOOR - 58], '#0002', 3);
+  for (const x of [8, 122]) rect(g, [x, 50, 7, FLOOR - 50], '#4a5266', 2);
+  for (const y of [66, 116, 166]) {
+    rect(g, [4, y, 129, 7], '#6b768d', 2);
+    rect(g, [4, y, 129, 2], SHINE, 1);
+  }
+  for (const x of [28, 69, 110]) at(g, { x, y: 66, scale: SCALE }, () => wheel(g, 0, 31));
+  can(g, 18, 116, RED);
+  can(g, 35, 116, BLUE);
+  can(g, 26.5, 94, SUN);
+  rect(g, [56, 90, 36, 26], '#b07a45', 3);
+  rect(g, [71, 90, 6, 26], WOOD);
+  rect(g, [100, 94, 17, 22], GREEN, 4);
+  rect(g, [107, 89, 7, 6], SUN, 2);
+  rect(g, [104, 103, 9, 7], CREAM, 2);
+  crate(g, [18, 166, 46, 28], PURPLE);
+  crate(g, [24, 138, 32, 16], SUN);
+  can(g, 74, 166, ORANGE);
+  can(g, 91, 166, GREEN);
+  can(g, 107, 166, BLUE);
 }
-function fillShelves(g) {
-  for (const x of [22, 252]) fill(g, boxed(x, 548, 11, 354), '#5b6478', 3.4);
-  for (const y of [566, 668, 770]) fill(g, boxed(16, y, 253, 11), '#7d879c', 3.4);
-  for (const x of [62, 144, 226]) tyre(g, x, 564, 30 * SCALE);
-  can(g, 44, 666, RED);
-  can(g, 78, 666, '#2462d8');
-  can(g, 61, 627, SUN);
-  crate(g, [118, 666, 66, 44], WOOD);
-  oilJug(g, 200, 666);
-  crate(g, [44, 768, 88, 50], '#8a35b8');
-  crate(g, [54, 718, 62, 30], SUN);
-  oilJug(g, 148, 768);
-  can(g, 188, 768, '#f07d1a');
-  can(g, 219, 768, '#2f9b57');
+function spanner(g, x, long) {
+  rect(g, [x - 2, 100, 4, long], STEEL, 1.5);
+  for (const dx of [-5, 1.6]) rect(g, [x + dx, 95, 3.4, 8], STEEL, 1);
+  rect(g, [x - 5, 101, 10, 4], STEEL, 1);
+  cube(g, [x, 100 + long], 7, STEEL);
+  cube(g, [x, 100 + long], 2.6, INK);
 }
-function wrench(g, x, y, l) {
-  const shape = `M${x},${y + 8} L${x},${y + l}`;
-  line(g, shape, INK, 10);
-  oval(g, [x, y + 6, 9], STEEL, 3);
-  oval(g, [x, y + l, 7.5], STEEL, 3);
-  line(g, shape, STEEL, 5);
-  rect(g, [x - 3.5, y - 5, 7, 9], '#d9a566');
-  oval(g, [x, y + l, 2.6], INK);
-}
-function screwdriver(g, x, y, color) {
-  line(g, `M${x},${y + 24} L${x},${y + 56}`, INK, 6.5);
-  line(g, `M${x},${y + 24} L${x},${y + 56}`, STEEL, 3);
-  fill(g, `M${x - 6},${y} L${x + 6},${y} L${x + 5},${y + 26} L${x - 5},${y + 26} Z`, color, 3);
-}
-function hammer(g, x, y) {
-  fill(g, boxed(x - 4, y + 8, 8, 56), WOOD, 3);
-  fill(g, `M${x - 17},${y} L${x + 13},${y} L${x + 19},${y + 8} L${x + 13},${y + 15} L${x - 17},${y + 15} Z`, DARK, 3);
-}
-/* Panel agujereado con las herramientas colgadas de mayor a menor */
+/* Panel agujereado con las herramientas colgadas */
 function drawPegboard(g) {
-  at(g, { x: 70, y: 172, scale: 0.78 }, () => hangTools(g));
+  rect(g, [152, 92, 104, 68], '#0002', 4);
+  rect(g, [148, 87, 104, 68], WOOD, 4);
+  for (let y = 95; y < 152; y += 9) for (let x = 155; x < 250; x += 9) rect(g, [x, y, 1.6, 1.6], '#b07f42');
+  [34, 29, 24, 19].forEach((long, i) => spanner(g, 160 + i * 11, long));
+  rect(g, [207, 97, 5, 32], '#8a5a2e', 2);
+  rect(g, [200, 94, 19, 9], INK, 2);
+  [RED, SUN, BLUE].forEach((color, i) => {
+    rect(g, [225 + i * 8.5, 95, 6, 14], color, 2);
+    rect(g, [227 + i * 8.5, 109, 2, 16], STEEL);
+  });
+  rect(g, [158, 143, 42, 6], STEEL, 2);
+  for (let x = 162; x < 198; x += 5) rect(g, [x, 143, 1, 3], INK);
 }
-function hangTools(g) {
-  fill(g, boxed(290, 636, 244, 150), '#d9a566', 5);
-  for (let y = 652; y < 784; y += 18) for (let x = 304; x < 530; x += 18) rect(g, [x, y, 3, 3], '#a97a40');
-  [72, 60, 50, 42].forEach((l, i) => wrench(g, 312 + i * 24, 654, l));
-  hammer(g, 418, 654);
-  [RED, SUN, '#2462d8'].forEach((c, i) => screwdriver(g, 454 + i * 19, 652, c));
-  oval(g, [512, 676, 10], '#d9a566', 7);
-  oval(g, [512, 676, 10], '#f07d1a', 3);
-  line(g, 'M304,764 L404,764', INK, 9);
-  line(g, 'M304,764 L404,764', STEEL, 5);
-  for (let x = 312; x < 402; x += 9) line(g, `M${x},762 L${x},766`, INK, 1.6);
-  line(g, 'M424,752 L436,774 M448,752 L436,774 L432,784 M436,774 L440,784', INK, 8);
-  line(g, 'M424,752 L436,774 M448,752 L436,774', STEEL, 4);
-}
-/* Foto enmarcada, algo torcida. art la dibuja en un plano de 0 a w y 0 a h */
+/* Foto pegada en la pared, algo torcida. art la dibuja en un plano de 0 a w y 0 a h */
 function photo(g, { x, y, w, h, turn }, art) {
   at(g, { x, y, turn }, () => {
-    fill(g, boxed(-7, -7, w + 14, h + 14), '#fffaf0', 4);
-    inside(g, boxed(0, 0, w, h), art);
-    line(g, boxed(0, 0, w, h), INK, 2.4);
-    oval(g, [w / 2, -6, 4.5], RED, 2);
+    rect(g, [-2, 0, w + 10, h + 10], SHADOW, 3);
+    rect(g, [-5, -5, w + 10, h + 10], CREAM, 3);
+    inside(g, [0, 0, w, h], art);
+    rect(g, [w / 2 - 3, -8, 6, 6], RED, 2);
   });
 }
-/* En la foto grande, el piloto elegido el día que ganó */
-function winnerPhoto(g, who) {
-  rect(g, [0, 0, 92, 116], '#5cc3f2');
-  rect(g, [0, 60, 92, 56], '#4d79c4');
-  for (let i = 0; i < 16; i++) rect(g, [(i * 37) % 90, (i * 23) % 58, 5, 3], [RED, SUN, '#fff', '#8a35b8'][i % 4]);
-  fill(g, boxed(16, 104, 60, 20), SUN, 2.4);
-  at(g, { x: 46, y: 104, scale: 0.4 }, () => celebrate(g, who, 0, 0));
-}
-function sunsetPhoto(g, who) {
-  rect(g, [0, 0, 122, 80], '#ffb066');
-  oval(g, [88, 46, 20], '#ffe08a');
-  rect(g, [0, 50, 122, 30], '#5b5064');
-  rect(g, [0, 48, 122, 4], '#fff');
-  at(g, { x: 112, y: 73, scale: 0.24 }, () => drawSideCar(g, who));
-}
-/* El helicóptero de los rescates */
-function helicopterPhoto(g) {
-  rect(g, [0, 0, 130, 88], '#bfe6ff');
-  fill(g, 'M0,88 L0,70 L36,54 L70,68 L104,50 L130,62 L130,88 Z', '#4f9a3a', 0);
-  line(g, 'M18,16 L108,16', INK, 4);
-  line(g, 'M63,16 L63,24', INK, 4);
-  fill(g, 'M58,34 L16,31 L12,22 L8,22 L10,38 L58,42 Z', '#f07d1a', 3);
-  oval(g, [70, 36, 23, 14], '#f07d1a', 3);
-  fill(g, 'M74,25 C88,26 92,34 91,38 L74,38 Z', '#a9dcf2', 2.4);
-  line(g, 'M52,55 L90,55 M60,49 L58,55 M80,49 L82,55', INK, 3);
-}
 function drawPhotos(g, who) {
-  photo(g, { x: 300, y: 520, w: 92, h: 116, turn: -0.04 }, () => winnerPhoto(g, who));
-  photo(g, { x: 414, y: 536, w: 122, h: 80, turn: 0.05 }, () => sunsetPhoto(g, who));
-  photo(g, { x: 604, y: 512, w: 130, h: 88, turn: -0.03 }, () => helicopterPhoto(g));
+  // el piloto elegido, el día que ganó
+  photo(g, { x: 152, y: 16, w: 42, h: 54, turn: -0.05 }, () => {
+    rect(g, [0, 0, 42, 54], '#9fdcf5');
+    rect(g, [0, 28, 42, 26], '#5b6478');
+    rect(g, [8, 47, 26, 10], SUN, 2);
+    at(g, { x: 21, y: 47, scale: 0.18 }, () => celebrate(g, who, { place: 0, prize: true }, 0));
+  });
+  photo(g, { x: 207, y: 22, w: 62, h: 42, turn: 0.05 }, () => {
+    rect(g, [0, 0, 62, 42], '#ffb066');
+    blob(g, 44, 22, 11, '#fff0a0');
+    rect(g, [0, 27, 62, 15], '#55515c');
+    at(g, { x: 57, y: 38, scale: 0.12 }, () => drawSideCar(g, who));
+  });
+  photo(g, { x: 302, y: 18, w: 64, h: 44, turn: -0.04 }, () => helicopter(g));
+}
+function helicopter(g) {
+  rect(g, [0, 0, 64, 44], '#9fdcf5');
+  rect(g, [0, 34, 64, 10], '#4f9a3a');
+  rect(g, [8, 8, 46, 2.6], INK);
+  rect(g, [30, 9, 2.4, 5], INK);
+  rect(g, [6, 16, 26, 5], ORANGE, 2);
+  rect(g, [4, 11, 4, 10], ORANGE, 1);
+  rect(g, [22, 13, 26, 15], ORANGE, 6);
+  rect(g, [37, 15, 9, 7], '#e9f8ff', 3);
+  rect(g, [24, 30, 24, 2], INK);
 }
 function drawClock(g) {
-  oval(g, [668, 676, 25], '#fffaf0', 5);
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6;
-    oval(g, [668 + Math.cos(a) * 19, 676 + Math.sin(a) * 19, 1.8], INK);
+  rect(g, [320, 78, 30, 30], '#0002', 9);
+  rect(g, [316, 74, 30, 30], CREAM, 9);
+  rect(g, [319, 77, 24, 24], '#fff', 7);
+  rect(g, [330, 81, 2.6, 9], INK, 1);
+  rect(g, [330, 88, 8, 2.6], INK, 1);
+}
+function drawToolChest(g) {
+  rect(g, [258, FLOOR - 82, 58, 84], '#0002', 4);
+  rect(g, [252, FLOOR - 88, 58, 88], RED, 4);
+  rect(g, [249, FLOOR - 93, 64, 8], INK, 3);
+  for (let i = 0; i < 4; i++) {
+    rect(g, [257, FLOOR - 81 + i * 20, 48, 16], '#b81820', 3);
+    rect(g, [272, FLOOR - 76 + i * 20, 18, 3.4], STEEL, 1.5);
   }
-  line(g, 'M668,676 L668,661 M668,676 L678,682', INK, 3.4);
+}
+/* Pared de ladrillo pintado, zócalo y suelo con la plaza marcada */
+function drawRoom(g, box) {
+  const { left, right, top, bottom } = box,
+    wide = right - left;
+  rect(g, [left, top, wide, bottom - top], '#8ea3bf');
+  for (let y = FLOOR - 48, row = 0; y > top - 17; y -= 17, row++) {
+    rect(g, [left, y, wide, 1.6], '#8197b5');
+    across(box, 44, x => rect(g, [x + (odd(row) ? 22 : 0), y - 17, 1.6, 17], '#8197b5'));
+  }
+  rect(g, [left, FLOOR - 48, wide, 48], '#4d6388');
+  rect(g, [left, FLOOR - 50, wide, 5], INK);
+  rect(g, [left, FLOOR, wide, bottom - FLOOR], '#77727f');
+  across(box, 20, (x, i) => rect(g, [x, FLOOR, 20, 8], odd(i) ? SUN : INK));
+  rect(g, [50, 289, 74, 7], '#0002', 3);
 }
 /* Lámparas que cuelgan del techo, si la pantalla es alta */
-function drawLamps(g) {
-  for (const x of [200, 580]) {
-    line(g, `M${x},-2000 L${x},372`, INK, 4);
-    fill(g, `M${x - 40},404 C${x - 34},380 ${x - 16},372 ${x},372 C${x + 16},372 ${x + 34},380 ${x + 40},404 Z`, RED, 4);
-    oval(g, [x, 408, 13, 8], '#fff3b0', 3);
+function drawLamps(g, top) {
+  for (const x of [96, 292]) {
+    rect(g, [x - 1.5, top, 3, Math.max(0, -44 - top)], INK);
+    rect(g, [x - 20, -48, 40, 16], RED, 7);
+    rect(g, [x - 8, -34, 16, 6], '#fff3b0', 3);
   }
-}
-/* Pared de ladrillo pintado con zócalo, y suelo con la plaza marcada */
-function drawRoom(g, { left, right, top, bottom }) {
-  const wide = right - left;
-  rect(g, [left, top, wide, bottom - top], '#8ea3bf');
-  for (let row = 0, y = 840; y > top - 30; y -= 30, row++) {
-    rect(g, [left, y, wide, 3], '#7f95b2');
-    for (let x = Math.floor(left / 78) * 78 + (row % 2) * 39; x < right; x += 78) rect(g, [x, y - 27, 3, 27], '#7f95b2');
-  }
-  rect(g, [left, 870, wide, 102], '#4d6388');
-  rect(g, [left, 864, wide, 10], INK);
-  rect(g, [left, 972, wide, bottom - 972], '#77727f');
-  for (let i = Math.floor(left / 40); i * 40 < right; i++) rect(g, [i * 40, 972, 40, 14], i % 2 ? SUN : INK);
-  oval(g, [150, 1070, 74, 10], '#625d6b');
-  oval(g, [196, 1064, 30, 6], '#625d6b');
-}
-/* Carro rojo de cajones, detrás del coche */
-function drawToolChest(g) {
-  fill(g, boxed(506, 812, 112, 170), RED, 5);
-  for (let i = 0; i < 4; i++) {
-    fill(g, boxed(515, 824 + i * 37, 94, 30), '#c01822', 3);
-    line(g, `M546,${834 + i * 37} L578,${834 + i * 37}`, STEEL, 5);
-  }
-  for (const x of [524, 600]) oval(g, [x, 992, 9], DARK, 3);
-  fill(g, boxed(500, 800, 124, 13), DARK, 3);
 }
 export function garageScene(g, box, { t }) {
   drawRoom(g, box);
-  drawLamps(g);
+  drawLamps(g, box.top);
   drawShelves(g);
   drawPegboard(g);
   drawPhotos(g, game.car);
   drawClock(g);
   drawToolChest(g);
-  at(g, { x: 610, y: 1036, scale: SCALE }, () => drawSideCar(g, game.car));
-  at(g, { x: 688, y: 1050, scale: SCALE }, () => celebrate(g, game.car, 2, t));
+  at(g, { x: 305, y: 274, scale: SCALE }, () => drawSideCar(g, game.car));
+  at(g, { x: 345, y: 280, scale: SCALE }, () => celebrate(g, game.car, { place: 2, prize: false }, t));
 }
