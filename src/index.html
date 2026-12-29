@@ -23,7 +23,8 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #hud .box{background:var(--ink);color:#fff;padding:6px 12px;font-size:24px;font-variant-numeric:tabular-nums}
 #hud #pos{background:var(--red);font-size:34px;line-height:1;padding:7px 12px}
 #hud button{pointer-events:auto;margin-left:auto;background:var(--paper);min-width:48px;height:48px;padding:0 12px}
-#msg{position:fixed;top:24%;left:0;right:0;text-align:center;font-size:110px;line-height:1;color:var(--sun);text-shadow:5px 5px 0 var(--ink);pointer-events:none}
+#msg{position:fixed;top:49%;left:0;right:0;text-align:center;font-size:110px;line-height:1;color:var(--sun);text-shadow:5px 5px 0 var(--ink);pointer-events:none}
+@media(orientation:landscape){#msg{top:58%;font-size:80px}}
 </style>
 <div id="hud" hidden><div class="box" id="pos">1º</div><div class="box"><span id="lap"></span><br><span id="time"></span><span id="keys" hidden></span></div><button id="pause">Pausa</button></div>
 <div id="msg" aria-live="polite"></div>

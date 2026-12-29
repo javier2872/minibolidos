@@ -36,6 +36,7 @@ export function playSound(name) {
   if (t - (last[name] ?? -9) < (REST[name] ?? 0)) return;
   last[name] = t;
   effects.play[name](t);
+  if (name === 'go' && game.control().gas) effects.play.skid(t + 0.05); // sales quemando rueda
   if (DUCK[name]) duck(t, DUCK[name]);
 }
 export function beep(freq, len, delay = 0) {

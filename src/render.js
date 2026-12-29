@@ -1,11 +1,12 @@
 import { place } from './cars.js';
-import { CRASH, H, JUMP, LAPS, W } from './config.js';
+import { CRASH, H, JUMP, LAPS, START, W } from './config.js';
 import { drawCover, drawDeck, deckPoints, fadeCovers } from './covers.js';
 import { $ } from './dom.js';
 import { drawNight } from './night.js';
 import { waiting } from './physics.js';
 import { drawPodium } from './podium.js';
 import { blob, paintTrack, star, strokeRoad } from './scenery.js';
+import { drawFlag, drawLights, drawLineFlags } from './signals.js';
 import { game } from './state.js';
 import { covering } from './track.js';
 import { TRACKS } from './tracks.js';
@@ -301,6 +302,7 @@ function drawWorld() {
     drawCone(Math.min(1, l.t));
     g.restore();
   }
+  drawLineFlags(g, still.matches ? 0 : performance.now() / 1000);
   drawLevel(false);
   t.items.filter(i => i.type === 'tornado').forEach(drawItem);
 }
@@ -323,6 +325,7 @@ export function render(dt) {
   wrecked.forEach(drawHeli);
   if (game.state !== 'menu') {
     drawMap();
+    drawSignals(dt);
     drawHud();
   }
 }
@@ -335,6 +338,16 @@ function drawScene(dt) {
     side = p.left > 40 && p.top < 150;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawPodium(g, { w: side ? p.left : vw, h: side ? vh : p.top, notch: inset.top }, game.scene);
+}
+/* Semáforo y bandera: en vertical, entre el mapa y los coches; en horizontal, arriba, entre los marcadores y el mapa */
+let arrived = 0; // segundos desde que has cruzado la meta
+function drawSignals(dt) {
+  const tall = vh > vw,
+    { done } = game.track.me;
+  arrived = done ? arrived + dt : 0;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (done) drawFlag(g, { x: vw / 2, y: inset.top + (tall ? 250 : 112), size: tall ? 1.1 : 0.8 }, still.matches ? 1 : arrived);
+  else drawLights(g, { x: vw / 2, y: inset.top + (tall ? 212 : 46), size: tall ? 0.95 : 0.8 }, game, START);
 }
 function drawMap() {
   const s = 124 / W;
@@ -362,7 +375,7 @@ function drawHud() {
   // al cruzar la meta, las llaves de la pista ya están sumadas en el campeonato
   if (game.cup) setText('keys', `Llaves ${game.cup.keys + (game.state === 'race' ? game.track.me.keys : 0)}`);
   if (game.run) setText('keys', `Circuito ${game.run.order.indexOf(game.trackId) + 1}/${TRACKS.length}`);
-  setText('msg', game.count > 0 ? String(Math.ceil(game.count)) : game.clock < 0.8 && game.state === 'race' ? '¡Ya!' : '');
+  setText('msg', game.track.me.done ? '¡Meta!' : game.count <= 0 && game.clock < 0.8 ? '¡Ya!' : '');
 }
 export function lookAtMe() {
   cam.x = game.track.me.x;

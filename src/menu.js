@@ -1,6 +1,6 @@
 import { carSounds, jingle, soundOn, toggleSound } from './audio.js';
 import { loadTrack, place, ranking, resetRace } from './cars.js';
-import { CARS, COLORS, COSTS, CUP_RACES, H, KEYS_BONUS, LAPS, LEVELS, MODES, THEMES, UPGRADES, W } from './config.js';
+import { CARS, COLORS, COSTS, CUP_RACES, H, KEYS_BONUS, LAPS, LEVELS, MODES, START, THEMES, UPGRADES, W } from './config.js';
 import { award, carOf, loadCup, newCup, saveCup, standings, upgrade } from './cup.js';
 import { $ } from './dom.js';
 import { bestRun, loadRun, newRun, passRound, saveRun } from './elimination.js';
@@ -137,7 +137,7 @@ export function startRace() {
   else resetRace();
   game.track.me.human = true;
   game.state = 'race';
-  game.count = 3;
+  game.count = START;
   lookAtMe();
   openTrack();
 }
@@ -172,7 +172,7 @@ export function finish() {
     else if (game.run) showRun(pos, passed);
     else showResult(pos, times);
     setScene(scene);
-  }, 1200);
+  }, 1900); // lo que se ve la bandera de cuadros
 }
 const headline = pos => (pos === 1 ? '¡Ganaste!' : `Has quedado ${pos}º`);
 function showResult(pos, times) {

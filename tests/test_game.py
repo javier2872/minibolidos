@@ -219,13 +219,13 @@ def test_hud(page):
     page.evaluate('finish()')
     page.wait_for_timeout(300)
     check('al cruzar la meta las llaves se cuentan una vez', [before, page.evaluate(HUD_KEYS)] == ['Llaves 4', 'Llaves 7'], page.evaluate(HUD_KEYS))
-    page.wait_for_timeout(1200)
+    page.wait_for_timeout(2000)
     for who, pos in (('1', 'ganar'), ('0', 'perder')):
         page.evaluate(f"store.set('run','');mode=2;goHome();$('go').click();$('go').click();run.round=18;run.order=TRACKS.map((_,i)=>i);startRace();{ALL_DONE}")
         page.evaluate(f"if(!{who})track.me.done=80;finish()")
         page.wait_for_timeout(300)
         check(f'al {pos} el último circuito sigue siendo el 19 de 19', page.evaluate(HUD_KEYS) == 'Circuito 19/19', page.evaluate(HUD_KEYS))
-        page.wait_for_timeout(1200)
+        page.wait_for_timeout(2000)
     page.evaluate("store.set('run','');store.set('cup','');store.set('bestrun',0);mode=0;goHome();startRace();count=0")
     page.tap('#pause')
     page.keyboard.down('ArrowUp')
@@ -280,7 +280,7 @@ def test_podium(page):
     page.evaluate('mode=0;goHome()')
     for pos, title in ((1, '¡Ganaste!'), (3, 'Has quedado 3º'), (4, 'Has quedado 4º')):
         page.evaluate(END_AT, pos)
-        page.wait_for_timeout(1500)
+        page.wait_for_timeout(2300)
         check(f'puesto {pos}: escena y titular', page.evaluate('scene.pos') == pos and page.inner_text('#title') == title, page.evaluate('scene.order'))
         check('  textos dentro de sus cajas', page.evaluate(FITS))
         page.wait_for_timeout(3000 if pos == 4 else 0)
@@ -303,13 +303,13 @@ def test_elimination(page):
     begin(page)
     check('eliminación: empieza sin ningún obstáculo', page.evaluate("run.round===0&&state==='race'&&track.items.every(i=>i.type==='star')&&track.cones.length===0"))
     page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(2300)
     check('primero: pasa y se guarda', page.inner_text('#title') == '¡Pasas!' and page.evaluate('loadRun().round===1'))
     check('  textos dentro de sus cajas', page.evaluate(FITS))
     page.tap('#go')
     check('  segundo circuito: un obstáculo', page.evaluate("track.items.filter(i=>i.type!=='star').length===1"))
     page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who===2?50:60+c.who});finish()")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(2300)
     check('segundo: eliminado y borrado', page.inner_text('#title') == 'Eliminado' and page.evaluate('loadRun()===null&&bestRun()===1'), page.inner_text('#info'))
     check('  eliminado siendo segundo: llora solo, no en el podio', page.evaluate("scene.lost&&sceneFor(scene)==='alone'"))
     page.wait_for_timeout(3000)
@@ -378,11 +378,38 @@ RENDER = """async kind=>{const {makeEffects}=await import('./effects.js'),c=new 
   const d=(await c.startRendering()).getChannelData(0);return +d.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(2)}"""
 
 
+LIGHTS = """n=>{startRace();paused=true;count=n;clock=n>0?0:-n;render(0);const v=$('view'),c=document.createElement('canvas');c.width=v.width;c.height=v.height;const g=c.getContext('2d');g.drawImage(v,0,0);
+  return [-62,0,62].map(x=>{const [r,q,b]=g.getImageData((innerWidth/2+x*.95)*2,212*2+8,1,1).data;return r>180&&q<90?'R':q>180&&r<120?'V':r<90&&q<90?'-':'?'}).join('')}"""
+
+
+def test_signals(page):
+    page.evaluate("mode=0;goHome();loadTrack(0)")
+    seen = [page.evaluate(LIGHTS, n) for n in (3.05, 2.5, 1.5, .5, -.3)]
+    check('semáforo: una roja por segundo y las tres verdes en la salida', seen == ['---', 'R--', 'RR-', 'RRR', 'VVV'], seen)
+    shot(page, 'semaforo')
+    check('  recogido al poco de salir', page.evaluate(LIGHTS, -1.5).count('V') == 0)
+    page.evaluate("startRace();count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
+    page.wait_for_timeout(900)
+    check('meta: bandera y aviso antes del resultado', page.inner_text('#msg') == '¡Meta!' and page.evaluate("$('menu').hidden"))
+    shot(page, 'meta')
+    page.wait_for_timeout(1300)
+    check('  y después, el resultado sin el aviso', not page.evaluate("$('menu').hidden") and page.text_content('#msg') == '')
+    page.evaluate('goHome()')
+
+
 def test_effects(page):
-    peaks = {k: page.evaluate(RENDER, k) for k in ['motor', 'heli', 'crash', 'fall', 'drop', 'bump', 'skid', 'lastLap']}
+    peaks = {k: page.evaluate(RENDER, k) for k in ['motor', 'heli', 'crash', 'fall', 'drop', 'bump', 'skid', 'lastLap', 'lamp', 'go']}
     check('efectos: todos suenan y ninguno satura', all(.05 < p < 1.2 for p in peaks.values()), peaks)
     check('  sin coche ni helicóptero, silencio', page.evaluate(RENDER, 'nada') < .001)
+    mix = {k: max(page.evaluate(MIX, k) for _ in range(4)) for k in ['bump', 'drop', 'crash', 'fall', 'go', 'lastLap']}
+    check('  un golpe con la música y el motor no cruje', all(p < 1 for p in mix.values()), mix)
     check('las reglas piden los sonidos por el aviso que les da main', page.evaluate('game.onSound===playSound'))
+
+
+# Lo peor que puede coincidir: música, motor, derrape y un golpe, con los volúmenes del juego
+MIX = """async kind=>{const {makeEffects}=await import('./effects.js'),{makeBand}=await import('./band.js'),c=new OfflineAudioContext(2,44100*3,44100),at=v=>{const n=c.createGain();n.gain.value=v;n.connect(c.destination);return n};
+  const e=makeEffects(c,at(.9)),b=makeBand(c,at(.34));for(let s=0;s<20;s++)for(const n of notesAt(s+16*16,0))b[n.on](n,.05+s*STEP_TIME);
+  e.motor({speed:300,gas:true,on:true});e.play.skid(.9);e.play[kind](1);const d=(await c.startRendering()).getChannelData(0);return +d.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(2)}"""
 
 
 def test_autoplay(p, url):
@@ -420,7 +447,7 @@ def test_covers_and_night(page):
 
 def finish_race(page):
     page.evaluate(AUTOPILOT)
-    page.wait_for_timeout(1400)
+    page.wait_for_timeout(2100)
 
 
 CAR_OF = "track.cars.map(c=>[c.who,c.car,c.color]).sort().map(c=>c.slice(1).join())"
@@ -585,6 +612,7 @@ def main():
         test_podium(page)
         test_elimination(page)
         test_music(page)
+        test_signals(page)
         test_effects(page)
         test_covers_and_night(page)
         test_cars(page)

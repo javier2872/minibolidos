@@ -53,6 +53,7 @@ export const LEVELS = [
   { name: 'Normal', pace: 1, slips: 0.018 },
   { name: 'Difícil', pace: 1.08, slips: 0.008 },
 ];
+export const START = 3.6; // segundos de cuenta atrás: baja el semáforo y se enciende una luz por segundo
 export const RADIUS = { oil: 24, water: 34, mud: 36, star: 24, tornado: 26, cone: 19, wrench: 26, hole: 21 };
 
 export const mod = (a, n) => ((a % n) + n) % n;

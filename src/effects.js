@@ -1,10 +1,28 @@
 import { makeHiss, makeTools } from './band.js';
-import { makeEngine, makeWorkshop } from './carband.js';
+import { makeEngine, makeRevs, makeWorkshop } from './carband.js';
 import { CRASH } from './config.js';
 
 /* Los sonidos de la carrera, sintetizados. Vale para el juego y para grabarlos sin oírlos (OfflineAudioContext).
    Los golpes van por su propio compresor (loud): así un choque no hunde el motor */
+/* Los picos se redondean en vez de cortarse: por debajo de CLEAN no cambia nada y nunca se pasa de CLEAN + SOFT.
+   Así un golpe con la música y el motor encima no cruje */
+const CLEAN = 0.4,
+  SOFT = 0.22,
+  RANGE = 4; // hasta dónde llegan los golpes sin limitar
+function makeLimiter(ctx, out) {
+  const push = ctx.createGain(),
+    shaper = ctx.createWaveShaper();
+  push.gain.value = 1 / RANGE;
+  shaper.curve = new Float32Array(4097).map((_, i) => {
+    const x = ((i - 2048) / 2048) * RANGE,
+      over = Math.max(0, Math.abs(x) - CLEAN);
+    return Math.sign(x) * (Math.min(Math.abs(x), CLEAN) + SOFT * Math.tanh(over / SOFT));
+  });
+  push.connect(shaper).connect(out);
+  return push;
+}
 function makeOuts(ctx, out) {
+  const limiter = makeLimiter(ctx, out);
   return [
     [-12, 5],
     [-8, 8],
@@ -12,7 +30,7 @@ function makeOuts(ctx, out) {
     const c = ctx.createDynamicsCompressor();
     c.threshold.value = threshold;
     c.ratio.value = ratio;
-    c.connect(out);
+    c.connect(limiter);
     return c;
   });
 }
@@ -141,6 +159,34 @@ const makeLastLap = ({ tone }, { press }) => ({
     [587, 587, 880, 1175].forEach((f, i) => tone([t + 0.95 + i * 0.17, i === 3 ? 0.55 : 0.16], ['sawtooth', f, f], 0.13, press));
   },
 });
+/* La salida: un pitido con cada luz roja, los rivales acelerando en la parrilla y, con la verde, el pitido largo */
+function makeStart(ctx, tools, { tone, noise }, { press, hiss }) {
+  const revs = [-0.7, 0.7].map(place => {
+    const side = ctx.createStereoPanner(),
+      vol = tools.gain(0.75, side);
+    side.pan.value = place;
+    side.connect(press);
+    return makeRevs(makeEngine(ctx, tools, hiss), to => tools.gain(0.0001, to), { long: () => vol }).rev;
+  });
+  let turn = 0;
+  const beep = (t, len, freq) => {
+    tone([t, len], ['square', freq, freq], 0.12, press);
+    tone([t, len], ['triangle', freq * 2, freq * 2], 0.1, press);
+  };
+  return {
+    lamp(t) {
+      noise([t, 0.04], ['bandpass', 1800, 2], 0.5, press); // el relé
+      beep(t + 0.01, 0.22, 440);
+      revs[turn % 2]({ note: 47 + 3 * (turn % 3) }, t + 0.12);
+      revs[(turn + 1) % 2]({ note: 52 - 2 * (turn % 3) }, t + 0.5);
+      turn++;
+    },
+    go(t) {
+      beep(t, 0.75, 880);
+      noise([t, 0.04], ['bandpass', 1800, 2], 0.5, press);
+    },
+  };
+}
 export function makeEffects(ctx, out) {
   const tools = makeTools(ctx),
     hiss = makeHiss(ctx, tools),
@@ -151,6 +197,11 @@ export function makeEffects(ctx, out) {
   return {
     motor: makeMotor(ctx, tools, bus),
     heli: makeHeli(ctx, tools, bus),
-    play: { ...makeCrashes(hits, bus), ...makeLastLap(hits, bus), skid: t => skid({ len: 6, vol: 1.8 }, t) },
+    play: {
+      ...makeCrashes(hits, bus),
+      ...makeLastLap(hits, bus),
+      ...makeStart(ctx, tools, hits, bus),
+      skid: t => skid({ len: 6, vol: 1.8 }, t),
+    },
   };
 }

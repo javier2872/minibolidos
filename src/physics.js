@@ -254,7 +254,7 @@ export function tick(dt) {
   if (game.count > 0) {
     const was = Math.ceil(game.count);
     game.count -= dt;
-    if (Math.ceil(game.count) !== was) game.onBeep(game.count > 0 ? 440 : 880, 0.2);
+    if (Math.ceil(game.count) !== was) game.onSound(game.count > 0 ? 'lamp' : 'go');
     return;
   }
   game.clock += dt;

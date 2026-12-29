@@ -26,7 +26,7 @@ export function makeEngine(ctx, { gain, filter, osc }, hiss) {
   };
 }
 /* Acelerones */
-function makeRevs(engine, fresh, bus) {
+export function makeRevs(engine, fresh, bus) {
   return {
     /* Subida de marchas, una por compás */
     gears({ note, len }, t) {

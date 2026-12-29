@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { loadTrack } from '../../src/cars.js';
-import { CRASH, HALF, LAPS, STEP } from '../../src/config.js';
+import { CRASH, HALF, LAPS, START, STEP } from '../../src/config.js';
 import { heliAt, pitchOf } from '../../src/effects.js';
+import { lampsAt } from '../../src/signals.js';
 import { tick, touchItems } from '../../src/physics.js';
 import { game } from '../../src/state.js';
 import { TRACKS } from '../../src/tracks.js';
@@ -122,4 +123,27 @@ test('el helicóptero llega por un lado, suelta el coche encima y se va por el o
   assert.ok(start.vol < 0.05 && start.side < -0.5);
   assert.deepEqual([over.vol, Math.abs(over.side)], [1, 0]);
   assert.ok(end.vol < 0.05 && end.side > 0.5);
+});
+
+test('la salida: una luz con su pitido por segundo, y nadie se mueve hasta la verde', () => {
+  loadTrack(0);
+  const { cars } = game.track,
+    was = cars.map(c => c.x),
+    seen = [];
+  game.count = START;
+  game.onSound = name => seen.push([name, lampsAt(game.count)]);
+  while (game.count > 0) {
+    assert.deepEqual(
+      cars.map(c => c.x),
+      was,
+    );
+    tick(STEP);
+  }
+  assert.deepEqual(seen, [
+    ['lamp', 1],
+    ['lamp', 2],
+    ['lamp', 3],
+    ['go', 3],
+  ]);
+  assert.equal(lampsAt(START), 0);
 });
