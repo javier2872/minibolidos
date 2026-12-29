@@ -5,8 +5,8 @@
 - `src/index.html`: estructura y estilos. El código son módulos de JavaScript sin librerías, en `src/`:
   - Datos: `config` (constantes y precios), `tracks` (los 19 circuitos), `state` (partida en curso y ajustes guardados).
   - Reglas, sin pantalla (se prueban con Node): `track` (geometría y objetos), `cars`, `rivals`, `physics`, `cup` (campeonato y mejoras), `elimination`, `songs` (los 20 temas: acordes y melodías), `score` (los monta por partes).
-  - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `pen` (dibujo por bloques), `drivers` (los pilotos y su celebración), `sidecar` (el coche de perfil), `defeat` (el llanto), `garage` (donde se elige coche), `backdrop` (el circuito de frente), `stamp` (el sello), `podium` (monta las escenas de detrás del panel), `render`, `menu`, `input`, `audio` (efectos), `band` (instrumentos), `carband` (instrumentos hechos con sonidos de coche), `music` (cuándo suena), `dom`. `main` lo une todo.
-- Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`), el aviso de final (`game.onFinish`) y el sonido (`game.onBeep`). Lo comprueba `tests/unit/rules.test.mjs`.
+  - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `pen` (dibujo por bloques), `drivers` (los pilotos y su celebración), `sidecar` (el coche de perfil), `defeat` (el llanto), `garage` (donde se elige coche), `backdrop` (el circuito de frente), `stamp` (el sello), `podium` (monta las escenas de detrás del panel), `render`, `menu`, `input`, `audio` (cuándo suena cada efecto), `effects` (los efectos: motor, choques, helicóptero, última vuelta), `band` (instrumentos), `carband` (instrumentos hechos con sonidos de coche), `music` (cuándo suena), `dom`. `main` lo une todo.
+- Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`), el aviso de final (`game.onFinish`) y el sonido (`game.onBeep`, pitidos; `game.onSound`, los sonidos de tu coche). Lo comprueba `tests/unit/rules.test.mjs`.
 - `tools/build.mjs`: copia los módulos a `www/` y mete la letra en la página, para jugar sin conexión.
 - `tools/android.sh`: genera `android/` con Capacitor (no se guarda en git) y copia lo de `mobile/`.
 - `mobile/res/`: icono de la app (adaptable: fondo con la pista y, delante, coche y tornado).
@@ -39,6 +39,8 @@
 
 - Llaves: las coge cualquiera (`car.keys`); los rivales se desvían a por la que tengan delante y cobran por puesto como tú. Compran solos al acabar cada carrera (`spend` en `cup`): lo menos mejorado y, a igualdad, el punto flojo de su coche. Esas compras sustituyen a la mejora automática por carrera; `CUP_PACE` está ajustado para que su ritmo sea como antes. A los campeonatos guardados sin `rivals` se les calcula lo que habrían ganado.
 - Música: un tema de trance progresivo por circuito (`SONGS`, en el orden de `TRACKS`) y otro para el menú, sintetizados en directo; sin archivos de audio. 14 son propios y 5 adaptan clásicos de dominio público (Pachelbel, Vivaldi, Beethoven, Bach y Grieg); no se usan canciones con derechos. Todos van a 132 pulsos por minuto y el cambio espera al final del compás (`makeSequencer`), así que el ritmo no salta. En pausa suena apagada. Tiene su propio botón.
+- Efectos: sintetizados, sin archivos; solo suena lo que le pasa a tu coche. El motor lleva cuatro marchas (`pitchOf`) y necesita agudos: uno grave no se oye en el altavoz de un móvil. En carrera la música va más baja y se aparta en los choques y en el aviso de última vuelta (`duck`).
+- El sonido se enciende al abrir (la app lo permite) y, si el navegador no deja, en el primer toque.
 - La vista se queda desde arriba: se descarta la de dentro del coche.
 
 - Seguridad: `tools/build.mjs` pone una política de seguridad de contenido (CSP) en `www/index.html`: solo se ejecutan los módulos de la app, así que en `src/` no valen `onclick="…"` ni código dentro de la página. Va dentro de `<head>` para no bloquear el puente de Capacitor.
@@ -77,3 +79,4 @@
 - 2026-12-28: se elige coche antes de empezar, en un garaje con su piloto, sus fotos y las herramientas; cada coche con sus puntos y margen para mejorar en el taller. Corregido: en carrera suelta y eliminación, tu coche iba un 10 % por debajo y la dificultad también te frenaba a ti.
 - 2026-12-28: garaje, podio y derrotas redibujados con las piezas de la carrera, para que todo parezca el mismo juego; coche de perfil de competición y paisaje de cada circuito en el podio. Copa de oro y medallas de plata y cobre en lugar del champán; el sello de FAILED marca la puerta del coche que pierde.
 - 2026-12-29: los rivales cogen llaves y mejoran su coche; la eliminación empieza con la pista limpia; un tema de música por circuito y otro para el menú, con sonidos de coche.
+- 2026-12-29: sonidos de motor, derrape, golpe, choque, caída, helicóptero y última vuelta. Corregido: en la app no sonaba nada hasta tocar la pantalla.

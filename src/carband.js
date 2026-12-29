@@ -4,7 +4,7 @@ import { STEP_TIME } from './score.js';
 const hz = note => 440 * 2 ** ((note - 69) / 12);
 
 /* Motor: dos sierras y una cuadrada, moduladas a un cuarto de su frecuencia, que es lo que da el ronquido */
-function makeEngine(ctx, { gain, filter, osc }, hiss) {
+export function makeEngine(ctx, { gain, filter, osc }, hiss) {
   const curve = new Float32Array(257).map((_, i) => Math.tanh(((i - 128) / 128) * 3.2));
   return (span, to, bright) => {
     const tone = filter('lowpass', bright, 1.5),
@@ -116,7 +116,7 @@ function makeTraffic(ctx, { tools, engine, fresh }, bus) {
   };
 }
 
-function makeWorkshop({ gain, shape, filter, osc }, bus, hiss) {
+export function makeWorkshop({ gain, shape, filter, osc }, bus, hiss) {
   /* Ruido corto filtrado: sirve para casi toda la percusión */
   function knock(t, len, [vol, type, freq, q]) {
     const f = filter(type, freq, q),

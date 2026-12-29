@@ -3,6 +3,8 @@ import { aiControl, slipUp } from './rivals.js';
 import { game } from './state.js';
 import { moveKey, sameLevel } from './track.js';
 
+const BUMP = 45; // px/s contra el borde o contra otro coche a partir de los que suena el golpe
+
 function surface(car) {
   let drag = (car.dist > HALF ? car.tune.grass : 0) + (car.cone > 0 ? CONE.drag : 0),
     grip = car.tune.grip;
@@ -64,6 +66,7 @@ function locate(car) {
   }
   car.x = p.x + ux * max;
   car.y = p.y + uy * max;
+  if (car.human && out > BUMP) game.onSound('bump');
   if (out > 0) {
     car.vx -= 1.4 * out * ux;
     car.vy -= 1.4 * out * uy;
@@ -97,13 +100,13 @@ function crash(car, fall) {
     dist: 0,
     safe: CRASH.drop + 1.5,
   });
-  if (car.human) game.onBeep(70, 0.6);
+  if (car.human) game.onSound(fall ? 'fall' : 'crash');
 }
 function rescue(car, dt) {
   if (!car.wreck) return;
   const before = car.wreck.t;
   car.wreck.t += dt;
-  if (car.human && Math.floor(before * 9) !== Math.floor(car.wreck.t * 9)) game.onBeep(55, 0.06);
+  if (car.human && before < CRASH.drop && !waiting(car)) game.onSound('drop');
   if (car.wreck.t >= CRASH.end) car.wreck = null;
 }
 function moveCar(car, dt) {
@@ -158,7 +161,7 @@ function spinOut(car) {
   if (car.safe > 0) return;
   car.spin = car.tune.spin;
   car.safe = car.tune.spin + 1.5;
-  if (car.human) game.onBeep(160, 0.4);
+  if (car.human) game.onSound('skid');
 }
 const TOUCH = {
   oil: spinOut,
@@ -210,6 +213,7 @@ function bumpCars() {
       a.y -= uy * gap;
       b.x += ux * gap;
       b.y += uy * gap;
+      if (rel > BUMP && (a.human || b.human)) game.onSound('bump');
       if (rel > 0) {
         const k = rel * 0.7;
         a.vx -= k * ux;
@@ -238,7 +242,8 @@ function countLaps(car) {
   if (car.human) {
     game.bestLap = Math.min(game.bestLap, game.clock - game.lapStart);
     game.lapStart = game.clock;
-    game.onBeep(660, 0.12);
+    if (car.laps === LAPS - 1) game.onSound('lastLap');
+    else game.onBeep(660, 0.12);
   }
   if (car.laps === LAPS && game.state === 'race') {
     car.done = game.clock;

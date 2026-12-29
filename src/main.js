@@ -1,4 +1,4 @@
-import { audio, beep, engineSound, startAudio } from './audio.js';
+import { audio, beep, carSounds, playSound, startAudio } from './audio.js';
 import { STEP } from './config.js';
 import { humanControl, input, lightPads } from './input.js';
 import { buildCarButtons, buildTrackButtons, finish, goBack, goHome, pause, showOptions } from './menu.js';
@@ -28,7 +28,8 @@ addEventListener('keyup', e => {
     lightPads();
   }
 });
-addEventListener('pointerup', startAudio, { once: true }); // el navegador no deja sonar nada hasta el primer toque
+startAudio();
+for (const touch of ['pointerup', 'keydown']) addEventListener(touch, startAudio);
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('resize', resize);
 
@@ -43,13 +44,14 @@ function frame(now) {
     acc -= STEP;
   }
   render(dt);
-  engineSound();
+  carSounds();
   playMusic(audio);
   requestAnimationFrame(frame);
 }
 game.control = humanControl;
 game.onFinish = finish;
 game.onBeep = beep;
+game.onSound = playSound;
 resize();
 buildTrackButtons();
 buildCarButtons();

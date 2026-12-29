@@ -373,6 +373,36 @@ def test_music(page):
     check('en el menú vuelve la del menú', page.evaluate("heard.song==='menu'"))
 
 
+RENDER = """async kind=>{const {makeEffects}=await import('./effects.js'),c=new OfflineAudioContext(2,44100*3,44100),e=makeEffects(c,c.destination);
+  if(kind==='motor')e.motor({speed:300,gas:true,on:true});else if(kind==='heli')e.heli(1.6);else if(kind!=='nada')e.play[kind](.05);
+  const d=(await c.startRendering()).getChannelData(0);return +d.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(2)}"""
+
+
+def test_effects(page):
+    peaks = {k: page.evaluate(RENDER, k) for k in ['motor', 'heli', 'crash', 'fall', 'drop', 'bump', 'skid', 'lastLap']}
+    check('efectos: todos suenan y ninguno satura', all(.05 < p < 1.2 for p in peaks.values()), peaks)
+    check('  sin coche ni helicóptero, silencio', page.evaluate(RENDER, 'nada') < .001)
+    check('las reglas piden los sonidos por el aviso que les da main', page.evaluate('game.onSound===playSound'))
+
+
+def test_autoplay(p, url):
+    """En la app no hace falta tocar nada (Capacitor lo permite); en el navegador, basta con tocar en cualquier sitio"""
+    for args, app in ((['--autoplay-policy=no-user-gesture-required'], True), (['--autoplay-policy=document-user-activation-required'], False)):
+        browser = p.chromium.launch(executable_path=os.environ.get('CHROME'), args=['--no-sandbox', *args])
+        page = browser.new_context(viewport={'width': 390, 'height': 760}, has_touch=True, is_mobile=True).new_page()
+        page.goto(url, wait_until='domcontentloaded')
+        expose(page)
+        page.wait_for_timeout(900)
+        notes = page.evaluate('heard.notes')
+        if app:
+            check('en la app la música suena al abrir, sin tocar nada', notes > 0, notes)
+        else:
+            page.tap('#title')
+            page.wait_for_timeout(500)
+            check('en el navegador, al primer toque en cualquier sitio', notes == 0 and page.evaluate('heard.notes') > 0, notes)
+        browser.close()
+
+
 def test_covers_and_night(page):
     for i, kind in enumerate(page.evaluate('(()=>{loadTrack(15);return track.covers.map(c=>c.type)})()')):
         page.evaluate(COVERED, i)
@@ -555,6 +585,7 @@ def main():
         test_podium(page)
         test_elimination(page)
         test_music(page)
+        test_effects(page)
         test_covers_and_night(page)
         test_cars(page)
         test_cup(page)
@@ -564,6 +595,7 @@ def main():
         check('no pide nada a internet', not requests, requests)
         check('sin errores de JavaScript', not errors, errors)
         browser.close()
+        test_autoplay(p, url)
     print(f'\n{len(failed)} fallos')
     sys.exit(bool(failed))
 

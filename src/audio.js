@@ -1,26 +1,42 @@
-import { STAMP_HIT } from './config.js';
+import { CRASH, STAMP_HIT } from './config.js';
+import { makeEffects } from './effects.js';
+import { duck } from './music.js';
 import { game, store } from './state.js';
 
+const LEVEL = 0.9, // volumen de los efectos
+  SLIDE = 75, // px/s de lado a partir de los que chirrían las ruedas; en una curva normal no se llega
+  REST = { skid: 0.7, bump: 0.25 }, // segundos sin repetir el mismo sonido
+  DUCK = { crash: 2, fall: 2, lastLap: 1.6 }; // segundos que se aparta la música
 export let audio = null,
-  engine = null,
+  effects = null,
   soundOn = store.get('sound') !== 'no';
+const last = {};
+/* La app puede sonar desde que se abre. El navegador no deja hasta el primer toque: entonces se llama otra vez.
+   También despierta el sonido tras una llamada u otra app, que lo dejan suspendido */
 export function startAudio() {
   const AC = window.AudioContext || /** @type {any} */ (window).webkitAudioContext; // Safari antiguo
   if (audio) {
-    audio.resume();
+    if (audio.state !== 'running') audio.resume();
     return;
-  } // tras una llamada u otra app, el sistema lo deja suspendido
+  }
   if (!AC) return;
   audio = new AC();
-  const o = audio.createOscillator(),
-    f = audio.createBiquadFilter(),
-    v = audio.createGain();
-  o.type = 'sawtooth';
-  f.frequency.value = 500;
-  v.gain.value = 0;
-  o.connect(f).connect(v).connect(audio.destination);
-  o.start();
-  engine = { o, v };
+  effects = makeEffects(audio, louder(LEVEL));
+}
+function louder(value) {
+  const g = audio.createGain();
+  g.gain.value = value;
+  g.connect(audio.destination);
+  return g;
+}
+/* Un sonido de tu coche; lo pide la física */
+export function playSound(name) {
+  if (!audio || !soundOn || audio.state !== 'running') return;
+  const t = audio.currentTime;
+  if (t - (last[name] ?? -9) < (REST[name] ?? 0)) return;
+  last[name] = t;
+  effects.play[name](t);
+  if (DUCK[name]) duck(t, DUCK[name]);
 }
 export function beep(freq, len, delay = 0) {
   if (!audio || !soundOn || game.state === 'menu') return;
@@ -29,7 +45,7 @@ export function beep(freq, len, delay = 0) {
     t = audio.currentTime + delay;
   o.type = 'square';
   o.frequency.value = freq;
-  v.gain.setValueAtTime(0.06, t);
+  v.gain.setValueAtTime(0.08, t);
   v.gain.exponentialRampToValueAtTime(0.001, t + len);
   o.connect(v).connect(audio.destination);
   o.start(t);
@@ -63,10 +79,19 @@ export function toggleSound() {
   soundOn = !soundOn;
   store.set('sound', soundOn ? 'yes' : 'no');
 }
-export function engineSound() {
-  if (!engine) return;
-  const sp = Math.hypot(game.track.me.vx, game.track.me.vy),
+const sideSpeed = car => Math.abs(car.vy * Math.cos(car.ang) - car.vx * Math.sin(car.ang));
+/* En cada fotograma: motor, helicóptero y ruedas de tu coche. Fuera de la carrera o en pausa se callan */
+export function carSounds() {
+  if (!effects) return;
+  const { me } = game.track,
     on = soundOn && game.state === 'race' && !game.paused;
-  engine.o.frequency.setTargetAtTime(45 + sp * 0.35, audio.currentTime, 0.05);
-  engine.v.gain.setTargetAtTime(on ? 0.05 : 0, audio.currentTime, 0.05);
+  if (!on) {
+    effects.motor({ speed: 0, gas: false, on });
+    effects.heli(null);
+    return;
+  }
+  const away = me.wreck !== null && me.wreck.t < CRASH.drop;
+  effects.motor({ speed: Math.hypot(me.vx, me.vy), gas: game.control().gas, on: !away });
+  effects.heli(me.wreck && me.wreck.t);
+  if (me.air <= 0 && sideSpeed(me) > SLIDE) playSound('skid');
 }

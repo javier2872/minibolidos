@@ -1,4 +1,4 @@
-import { engineSound, jingle, soundOn, startAudio, toggleSound } from './audio.js';
+import { carSounds, jingle, soundOn, toggleSound } from './audio.js';
 import { loadTrack, place, ranking, resetRace } from './cars.js';
 import { CARS, COLORS, COSTS, CUP_RACES, H, KEYS_BONUS, LAPS, LEVELS, MODES, THEMES, UPGRADES, W } from './config.js';
 import { award, carOf, loadCup, newCup, saveCup, standings, upgrade } from './cup.js';
@@ -262,7 +262,7 @@ export function pause() {
   if (game.state !== 'race' || game.paused) return;
   game.paused = true;
   clearInput();
-  engineSound();
+  carSounds();
   if (game.cup) showMenu('pause', 'Pausa', 'Si sales, el campeonato se guarda y esta carrera se repite.', 'Seguir', resume);
   else if (game.run) showMenu('pause', 'Pausa', 'Si sales ahora, quedas eliminado.', 'Seguir', resume);
   else showMenu('pauseSingle', 'Pausa', 'Si cambias de circuito, empieza una carrera nueva.', 'Seguir', resume);
@@ -339,10 +339,7 @@ segment(
   },
 );
 $('quit').addEventListener('click', goHome);
-$('go').addEventListener('click', () => {
-  startAudio();
-  onGo();
-});
+$('go').addEventListener('click', () => onGo());
 $('shop').addEventListener('click', e => {
   const b = buttonOf(e);
   if (b) buy(Number(b.dataset.i));

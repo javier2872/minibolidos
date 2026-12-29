@@ -3,18 +3,27 @@ import { STEP_TIME, makeSequencer } from './score.js';
 import { game, store } from './state.js';
 
 const AHEAD = 0.3,
-  VOLUME = 0.5; // segundos que se dejan preparados y volumen
+  VOLUME = { menu: 0.5, race: 0.34 }; // segundos que se dejan preparados y volumen; en carrera deja sitio al motor
 export let musicOn = store.get('music') !== 'no';
 let band = null,
   level = null,
   tone = null,
-  next = 0;
+  next = 0,
+  quietUntil = 0;
 const play = makeSequencer();
 export const heard = { notes: 0, song: null }; // notas mandadas a sonar y tema; lo miran las pruebas
 
 export function toggleMusic() {
   musicOn = !musicOn;
   store.set('music', musicOn ? 'yes' : 'no');
+}
+/* La música se aparta unos segundos para que se oiga un choque o el aviso de última vuelta */
+export function duck(now, seconds) {
+  quietUntil = Math.max(quietUntil, now + seconds);
+}
+function volumeAt(now) {
+  if (!musicOn) return 0;
+  return VOLUME[game.state === 'race' ? 'race' : 'menu'] * (now < quietUntil ? 0.4 : 1);
 }
 function start(ctx) {
   level = ctx.createGain();
@@ -40,7 +49,7 @@ export function playMusic(ctx) {
   if (!ctx || ctx.state !== 'running') return;
   if (!band) start(ctx);
   const now = ctx.currentTime;
-  level.gain.setTargetAtTime(musicOn ? VOLUME : 0, now, 0.08);
+  level.gain.setTargetAtTime(volumeAt(now), now, 0.08);
   tone.frequency.setTargetAtTime(game.paused ? 420 : 18000, now, 0.12);
   if (!musicOn) return;
   if (next < now) next = now + 0.05; // primera vez, o vuelta de otra app

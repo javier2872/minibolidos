@@ -4,7 +4,7 @@ import { STEP_TIME } from './score.js';
 const hz = note => 440 * 2 ** ((note - 69) / 12);
 
 /* Piezas sueltas de Web Audio con las que se hacen los instrumentos */
-function makeTools(ctx) {
+export function makeTools(ctx) {
   const gain = (value, to) => {
     const g = ctx.createGain();
     g.gain.value = value;
@@ -75,7 +75,7 @@ function makeBus(ctx, out, { gain, noise }) {
   return { mix, pump, echo, room, cars, long: () => lane, cut };
 }
 /* Ruido de fondo en bucle, para todo lo que sisea */
-function makeHiss(ctx, { noise }) {
+export function makeHiss(ctx, { noise }) {
   const hiss = noise(2, 0);
   return ([t, len], to) => {
     const n = ctx.createBufferSource();
