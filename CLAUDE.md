@@ -5,8 +5,8 @@
 - `src/index.html`: estructura y estilos. El código son módulos de JavaScript sin librerías, en `src/`:
   - Datos: `config` (constantes y precios), `tracks` (los 19 circuitos), `state` (partida en curso y ajustes guardados).
   - Reglas, sin pantalla (se prueban con Node): `track` (geometría y objetos), `cars`, `rivals`, `physics`, `cup` (campeonato y mejoras), `elimination`, `songs` (los 20 temas: acordes y melodías), `meter` (el compás, común a toda la música), `score` (los monta por partes) y `cumbia` (cómo se montan las cumbias).
-  - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `pen` (dibujo por bloques), `drivers` (los pilotos y su celebración), `sidecar` (el coche de perfil), `defeat` (el llanto), `garage` (donde se elige coche), `backdrop` (el circuito de frente), `stamp` (el sello), `signals` (semáforo y banderas de cuadros), `podium` (monta las escenas de detrás del panel), `render`, `menu`, `input`, `audio` (cuándo suena cada efecto), `effects` (los efectos: motor, choques, helicóptero, última vuelta), `band` (instrumentos), `carband` (instrumentos hechos con sonidos de coche), `jungle` (instrumentos de la cumbia selvática), `music` (cuándo suena), `dom`. `main` lo une todo.
-- Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`), el aviso de final (`game.onFinish`) y el sonido (`game.onBeep`, pitidos; `game.onSound`, los sonidos de tu coche). Lo comprueba `tests/unit/rules.test.mjs`.
+  - Pantalla: `scenery` (decorado), `covers` (puentes y túneles), `night` (faros), `pen` (dibujo por bloques), `drivers` (los pilotos y su celebración), `sidecar` (el coche de perfil), `defeat` (el llanto), `garage` (donde se elige coche), `backdrop` (el circuito de frente), `stamp` (el sello), `signals` (semáforo y banderas de cuadros), `pickups` (lo que se ve al coger el turbo o una llave), `podium` (monta las escenas de detrás del panel), `render`, `menu`, `input`, `audio` (cuándo suena cada efecto), `effects` (los efectos: motor, choques, helicóptero, última vuelta), `band` (instrumentos), `carband` (instrumentos hechos con sonidos de coche), `jungle` (instrumentos de la cumbia selvática), `music` (cuándo suena), `dom`. `main` lo une todo.
+- Las reglas no importan nada de la pantalla: `main` les pasa los mandos (`game.control`), el aviso de final (`game.onFinish`) y el sonido (`game.onBeep`, pitidos; `game.onSound`, los sonidos de tu coche; `game.onPick`, alguien coge el turbo o una llave). Lo comprueba `tests/unit/rules.test.mjs`.
 - `tools/build.mjs`: copia los módulos a `www/` y mete la letra en la página, para jugar sin conexión.
 - `tools/android.sh`: genera `android/` con Capacitor (no se guarda en git) y copia lo de `mobile/`.
 - `mobile/res/`: icono de la app (adaptable: fondo con la pista y, delante, coche y tornado).
@@ -44,6 +44,7 @@
 - Los efectos pasan por un limitador (`makeLimiter`): con la música y el motor, un golpe se pasaba del máximo y crujía.
 - Salida: baja un semáforo y enciende una roja por segundo; con las tres verdes se sale (`START` y `lampsAt`). Va entre el mapa y los coches en vertical, y arriba en horizontal, para no tapar la parrilla.
 - Meta: en tu última vuelta hay una bandera de cuadros a cada lado de la línea; al cruzarla ondea una grande y el resultado espera 1,9 s para que se vea.
+- Turbo y llave: la onda sale para cualquiera; el letrero («¡Turbo!», «+1») y el sonido, solo para ti, para no llenar la pantalla. Mientras dura el turbo, llama, rayas y estela; al acabarse suelta la presión (`vent`).
 - El sonido se enciende al abrir (la app lo permite) y, si el navegador no deja, en el primer toque.
 - La vista se queda desde arriba: se descarta la de dentro del coche.
 
@@ -86,3 +87,4 @@
 - 2026-12-29: sonidos de motor, derrape, golpe, choque, caída, helicóptero y última vuelta. Corregido: en la app no sonaba nada hasta tocar la pantalla.
 - 2026-12-29: semáforo y sonidos en la salida, y banderas de cuadros en la meta. Corregido: los golpes crujían al coincidir con la música.
 - 2026-12-29: cinco temas de cumbia selvática con guitarra, órgano, theremin y percusión; la gruta de Grieg pasa a El Cráter.
+- 2026-12-29: efectos y sonidos al coger el turbo y las llaves.

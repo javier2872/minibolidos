@@ -170,13 +170,50 @@ function makeStart(ctx, tools, { tone, noise }, { press, hiss }) {
     },
   };
 }
+/* Lo que se coge en la pista: el turbo coge aire y silba, y al acabarse suelta la presión; la llave, carraca y dos notas */
+function makePicks(tools, { noise, tone }, { press, hiss }, ratchet) {
+  /* Aire que barre de un tono a otro */
+  function sweep([t, len], [from, to], vol) {
+    const f = tools.filter('bandpass', from, 1.6),
+      g = tools.gain(0, press);
+    f.connect(g);
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + len * 0.8);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + len * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    hiss([t, len], f);
+  }
+  return {
+    star(t) {
+      sweep([t, 0.9], [350, 5200], 0.75);
+      tone([t, 0.8], ['triangle', 420, 2100], 0.16, press);
+      tone([t, 0.8], ['sawtooth', 210, 1050], 0.05, press);
+      tone([t, 0.3], ['sine', 170, 50], 0.5, press);
+      noise([t, 0.05], ['bandpass', 1800, 1.5], 0.6, press);
+    },
+    vent(t) {
+      for (let i = 0; i < 4; i++) sweep([t + i * 0.075, 0.11], [3600 - 500 * i, 1300 - 150 * i], 0.5 * 0.72 ** i);
+    },
+    wrench(t) {
+      for (const at of [t, t + 0.13]) ratchet({ vol: 2.2 }, at);
+      for (const [wait, freq] of [
+        [0.12, 1319],
+        [0.21, 1976],
+      ]) {
+        tone([t + wait, 0.32], ['triangle', freq, freq], 0.26, press);
+        tone([t + wait, 0.12], ['square', freq * 2, freq * 2], 0.04, press);
+      }
+    },
+  };
+}
 export function makeEffects(ctx, out) {
   const tools = makeTools(ctx),
     hiss = makeHiss(ctx, tools),
     [press, loud] = makeOuts(ctx, out),
     bus = { press, loud, hiss },
     hits = makeHits(tools, hiss),
-    { skid } = makeWorkshop(tools, { cars: press, long: () => press }, hiss);
+    { skid, ratchet } = makeWorkshop(tools, { cars: press, long: () => press }, hiss);
   return {
     motor: makeMotor(ctx, tools, bus),
     heli: makeHeli(ctx, tools, bus),
@@ -184,6 +221,7 @@ export function makeEffects(ctx, out) {
       ...makeCrashes(hits, bus),
       ...makeLastLap(hits, bus),
       ...makeStart(ctx, tools, hits, bus),
+      ...makePicks(tools, hits, bus, ratchet),
       skid: t => skid({ len: 6, vol: 1.8 }, t),
     },
   };

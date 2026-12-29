@@ -147,3 +147,36 @@ test('la salida: una luz con su pitido por segundo, y nadie se mueve hasta la ve
   ]);
   assert.equal(lampsAt(START), 0);
 });
+
+test('coger el turbo o una llave avisa siempre, y dice quién ha sido', () => {
+  const picks = [];
+  game.onPick = (type, car) => picks.push([type, car.who]);
+  loadTrack(0);
+  const { me, cars, items } = game.track,
+    rival = cars.find(c => c.who === 2),
+    turbo = items.find(i => i.type === 'star');
+  me.human = true;
+  for (const car of [me, rival]) {
+    turbo.wait = 0;
+    Object.assign(car, { idx: turbo.idx, x: turbo.x, y: turbo.y });
+    touchItems(car);
+    assert.ok(car.boost > 0);
+  }
+  assert.deepEqual(picks, [
+    ['star', 0],
+    ['star', 2],
+  ]);
+  game.onPick = () => {};
+});
+
+test('al acabarse tu turbo suelta la presión una sola vez; el de un rival no suena', () => {
+  const me = alone(0, 20);
+  me.boost = 0.5;
+  run(1);
+  assert.deepEqual(heard, ['vent']);
+  heard = [];
+  me.human = false;
+  me.boost = 0.5;
+  run(1);
+  assert.deepEqual(heard, []);
+});

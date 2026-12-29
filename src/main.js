@@ -4,6 +4,7 @@ import { humanControl, input, lightPads } from './input.js';
 import { buildCarButtons, buildTrackButtons, finish, goBack, goHome, pause, showOptions } from './menu.js';
 import { playMusic } from './music.js';
 import { tick } from './physics.js';
+import { addPickup } from './pickups.js';
 import { render, resize } from './render.js';
 import { game } from './state.js';
 
@@ -52,6 +53,10 @@ game.control = humanControl;
 game.onFinish = finish;
 game.onBeep = beep;
 game.onSound = playSound;
+game.onPick = (type, car) => {
+  addPickup(type, car);
+  if (car.human) playSound(type);
+};
 resize();
 buildTrackButtons();
 buildCarButtons();

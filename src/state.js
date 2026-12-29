@@ -34,7 +34,9 @@ export const game = {
   /** @type {(freq: number, len: number) => void} */
   onBeep: () => {}, // pitidos de la carrera: tono, duración
   /** @type {(name: string) => void} */
-  onSound: () => {}, // sonidos de tu coche: crash, fall, drop, bump, skid, lastLap, lamp o go (los hace effects)
+  onSound: () => {}, // sonidos de tu coche: crash, fall, drop, bump, skid, lastLap, lamp, go o vent (los hace effects)
+  /** @type {(type: string, car: any) => void} */
+  onPick: () => {}, // alguien coge el turbo (star) o una llave (wrench)
   track: null,
   state: 'menu',
   clock: 0,

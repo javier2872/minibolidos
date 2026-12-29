@@ -399,11 +399,25 @@ def test_signals(page):
     page.evaluate('goHome()')
 
 
+# Cuántos puntos del color de su letrero hay justo encima de tu coche
+PRIZE = """([type,who])=>{seed(3);loadTrack(0);startRace();count=0;clock=20;paused=false;const c=track.cars.find(q=>q.who===who);track.me.human=true;lookAtMe();render(0);const z=$('view').width/innerWidth;
+  if(type)game.onPick(type,c);render(.35);const g=$('view').getContext('2d'),d=g.getImageData(innerWidth*z*.2,innerHeight*z*.2,innerWidth*z*.6,innerHeight*z*.35).data;let n=0;for(let i=0;i<d.length;i+=4)if(type==='wrench'?d[i]===53&&d[i+1]===197&&d[i+2]===240:d[i]===255&&d[i+1]===201&&d[i+2]===23)n++;paused=true;return n}"""
+
+
+def test_pickups(page):
+    none, turbo, key = (page.evaluate(PRIZE, [t, 0]) for t in (None, 'star', 'wrench'))
+    shot(page, 'llave')
+    check('turbo y llave: letrero sobre tu coche', turbo > none + 300 and key > 300, [none, turbo, key])
+    check('  el de un rival no lleva letrero', page.evaluate(PRIZE, ['wrench', 2]) < key / 2)
+    check('  se borran al cambiar de carrera', page.evaluate(PRIZE, [None, 0]) == none)
+    page.evaluate('goHome()')
+
+
 def test_effects(page):
-    peaks = {k: page.evaluate(RENDER, k) for k in ['motor', 'heli', 'crash', 'fall', 'drop', 'bump', 'skid', 'lastLap', 'lamp', 'go']}
+    peaks = {k: page.evaluate(RENDER, k) for k in ['motor', 'heli', 'crash', 'fall', 'drop', 'bump', 'skid', 'lastLap', 'lamp', 'go', 'star', 'wrench', 'vent']}
     check('efectos: todos suenan y ninguno satura', all(.05 < p < 1.2 for p in peaks.values()), peaks)
     check('  sin coche ni helicóptero, silencio', page.evaluate(RENDER, 'nada') < .001)
-    mix = {k: max(page.evaluate(MIX, [k, i]) for i in (0, 3, 12, 15)) for k in ['bump', 'drop', 'crash', 'fall', 'go', 'lastLap']}
+    mix = {k: max(page.evaluate(MIX, [k, i]) for i in (0, 3, 12, 15)) for k in ['bump', 'drop', 'crash', 'fall', 'go', 'lastLap', 'star', 'wrench']}
     check('  un golpe con la música y el motor no cruje', all(p < 1 for p in mix.values()), mix)
     check('las reglas piden los sonidos por el aviso que les da main', page.evaluate('game.onSound===playSound'))
 
@@ -618,6 +632,7 @@ def main():
         test_elimination(page)
         test_music(page)
         test_signals(page)
+        test_pickups(page)
         test_effects(page)
         test_covers_and_night(page)
         test_cars(page)

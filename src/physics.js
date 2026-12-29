@@ -18,6 +18,11 @@ function surface(car) {
   }
   return { drag, grip };
 }
+/* Al acabarse el turbo se oye cómo suelta la presión */
+function burnBoost(car, dt) {
+  if (car.human && car.boost > 0 && car.boost <= dt) game.onSound('vent');
+  car.boost -= dt;
+}
 function driveCar(car, ctl, dt) {
   const s = surface(car),
     c = Math.cos(car.ang),
@@ -36,7 +41,7 @@ function driveCar(car, ctl, dt) {
   car.x += car.vx * dt;
   car.y += car.vy * dt;
   car.spin -= dt;
-  car.boost -= dt;
+  burnBoost(car, dt);
   car.safe -= dt;
 }
 function locate(car) {
@@ -172,7 +177,7 @@ const TOUCH = {
   star(car, it) {
     car.boost = car.tune.boost;
     it.wait = 5;
-    if (car.human) game.onBeep(880, 0.15);
+    game.onPick('star', car);
   },
   cone(car, it) {
     it.wait = CONE.wait;
@@ -185,7 +190,7 @@ const TOUCH = {
     car.keys++;
     it.wait = 4;
     moveKey(it);
-    if (car.human) game.onBeep(990, 0.12);
+    game.onPick('wrench', car);
   },
 };
 export function touchItems(car) {

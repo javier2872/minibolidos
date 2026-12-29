@@ -4,6 +4,7 @@ import { drawCover, drawDeck, deckPoints, fadeCovers } from './covers.js';
 import { $ } from './dom.js';
 import { drawNight } from './night.js';
 import { waiting } from './physics.js';
+import { drawBoost, drawPickups, drawWrench } from './pickups.js';
 import { drawPodium } from './podium.js';
 import { blob, paintTrack, star, strokeRoad } from './scenery.js';
 import { drawFlag, drawLights, drawLineFlags } from './signals.js';
@@ -63,14 +64,7 @@ function drawCar(car) {
     drawCone(1);
     g.restore();
   }
-  if (car.boost > 0) {
-    g.fillStyle = '#ffc917';
-    g.beginPath();
-    g.moveTo(-22, -8);
-    g.lineTo(-36 - Math.random() * 14, 0);
-    g.lineTo(-22, 8);
-    g.fill();
-  }
+  if (car.boost > 0) drawBoost(g, car.color);
   for (const [x, y, w, h, r, col] of carShape) {
     g.fillStyle = col || car.color;
     g.beginPath();
@@ -202,16 +196,7 @@ const ITEM_ART = {
   wrench() {
     const s = 1.1 + Math.sin(performance.now() / 180) * 0.1;
     g.scale(s, s);
-    blob(g, 0, 0, 23, '#1b1420');
-    blob(g, 0, 0, 19, '#35c5f0');
-    g.rotate(-0.8);
-    g.fillStyle = '#fff';
-    g.fillRect(-10, -3.5, 20, 7);
-    for (const e of [-1, 1]) {
-      blob(g, 11 * e, 0, 7, '#fff');
-      g.fillStyle = '#35c5f0';
-      g.fillRect(e > 0 ? 11 : -19, -2.6, 8, 5.2);
-    }
+    drawWrench(g);
   },
   oil() {
     puddle('#17131d', 24);
@@ -320,6 +305,7 @@ export function render(dt) {
   g.setTransform(dpr * v.zoom, 0, 0, dpr * v.zoom, dpr * v.x, dpr * v.y);
   drawWorld();
   if (game.track.night) drawNight(g, v, vw, vh, dpr);
+  drawPickups(g, dt, still.matches);
   const wrecked = game.track.cars.filter(c => c.wreck);
   wrecked.forEach(drawBlast);
   wrecked.forEach(drawHeli);
