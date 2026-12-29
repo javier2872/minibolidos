@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { makeTune } from '../../src/cars.js';
-import { COSTS, CUP_RACES, NO_UPGRADES, UPGRADES } from '../../src/config.js';
-import { award, loadCup, newCup, standings, upgrade } from '../../src/cup.js';
+import { loadTrack, makeTune } from '../../src/cars.js';
+import { CARS, COSTS, CUP_RACES, KEYS_BONUS, NO_UPGRADES, STEP, UPGRADES } from '../../src/config.js';
+import { award, carOf, garageOf, loadCup, newCup, standings, upgrade } from '../../src/cup.js';
+import { tick, touchItems } from '../../src/physics.js';
 import { game, store } from '../../src/state.js';
 import { TRACKS } from '../../src/tracks.js';
 
 const saved = new Map();
 store.get = k => saved.get(k) ?? null;
 store.set = (k, v) => saved.set(k, String(v));
-const order = whos => whos.map(who => ({ who }));
+const order = (whos, keys = 0) => whos.map(who => ({ who, keys }));
 
 beforeEach(() => {
   saved.clear();
   game.cup = newCup();
-  game.track = { keys: 0 };
 });
 
 test('un campeonato son 9 circuitos distintos, de menos a más difícil', () => {
@@ -32,16 +32,15 @@ test('todos los circuitos acaban saliendo', () => {
 });
 
 test('los puntos y las llaves dependen del puesto', () => {
-  game.track.keys = 4;
-  award(2, order([3, 0, 1, 2]));
+  award(order([3, 0, 1, 2], 4));
   assert.deepEqual(game.cup.points, [6, 4, 2, 10]);
   assert.equal(game.cup.keys, 6);
   assert.equal(game.cup.race, 1);
 });
 
 test('a igualdad de puntos va delante el mejor de la última carrera', () => {
-  award(1, order([0, 1, 2, 3]));
-  award(2, order([1, 0, 2, 3]));
+  award(order([0, 1, 2, 3]));
+  award(order([1, 0, 2, 3]));
   assert.deepEqual(
     standings().map(e => e.who),
     [1, 0, 2, 3],
@@ -49,9 +48,9 @@ test('a igualdad de puntos va delante el mejor de la última carrera', () => {
 });
 
 test('el guardado se recupera igual y desaparece al terminar', () => {
-  award(1, order([0, 1, 2, 3]));
+  award(order([0, 1, 2, 3]));
   assert.deepEqual(loadCup(), game.cup);
-  while (game.cup.race < CUP_RACES) award(1, order([0, 1, 2, 3]));
+  while (game.cup.race < CUP_RACES) award(order([0, 1, 2, 3]));
   assert.equal(loadCup(), null);
 });
 
@@ -67,6 +66,9 @@ test('un guardado dañado o manipulado se descarta', () => {
     { ...good, keys: -1 },
     { ...good, up: [9, 0, 0, 0, 0, 0] },
     { ...good, order: [99] },
+    { ...good, rivals: [] },
+    { ...good, rivals: [{ keys: 0, up: NO_UPGRADES, bought: [9] }, ...good.rivals.slice(1)] },
+    { ...good, rivals: good.rivals.map(r => ({ ...r, keys: -3 })) },
   ]) {
     store.set('cup', typeof bad === 'string' ? bad : JSON.stringify(bad));
     assert.equal(loadCup(), null, JSON.stringify(bad));
@@ -97,4 +99,70 @@ test('cada mejora va en la dirección que promete', () => {
   assert.ok(best[3].steer > base.steer);
   assert.ok(best[4].crash > base.crash && best[4].cone < base.cone && best[4].spin < base.spin);
   assert.ok(best[5].boost > base.boost);
+});
+
+const value = ({ keys, up }) => keys + up.reduce((sum, n) => sum + COSTS.slice(0, n).reduce((a, b) => a + b, 0), 0);
+
+test('los rivales cobran sus llaves y las gastan en mejoras hasta donde llegan', () => {
+  const all = order([3, 0, 1, 2]);
+  all.forEach((c, i) => (c.keys = 3 * i));
+  award(all);
+  all.forEach((c, i) => assert.equal(value(garageOf(c.who)), 3 * i + KEYS_BONUS[i]));
+  for (const who of [1, 2, 3]) {
+    const { keys, up, bought } = garageOf(who);
+    assert.equal(
+      up.reduce((a, b) => a + b),
+      bought.length,
+    );
+    assert.ok(keys < COSTS[Math.min(...up)], 'no se guarda lo que ya le llega para comprar');
+    const { base } = CARS[carOf(who)];
+    if (bought.length) assert.equal(base[bought[0]], Math.min(...base));
+  }
+  assert.deepEqual(game.cup.up, NO_UPGRADES, 'las tuyas las decides tú');
+});
+
+test('con todo al máximo el rival deja de comprar', () => {
+  for (const r of game.cup.rivals) r.keys = 5000;
+  award(order([0, 1, 2, 3]));
+  for (const r of game.cup.rivals) assert.ok(r.up.every(n => n === COSTS.length));
+});
+
+test('lo que compra un rival se nota en su coche', () => {
+  loadTrack(0);
+  const slow = game.track.cars.find(c => c.who === 1).tune;
+  game.cup.rivals[0].up = [4, 4, 4, 4, 4, 4];
+  loadTrack(0);
+  const fast = game.track.cars.find(c => c.who === 1).tune;
+  assert.ok(fast.gas / fast.drag > slow.gas / slow.drag && fast.grip > slow.grip);
+});
+
+test('la llave es de quien la coge, y cambia de sitio para todos', () => {
+  loadTrack(0);
+  const rival = game.track.cars.find(c => c.who === 2),
+    key = game.track.items.find(i => i.type === 'wrench'),
+    { x, y, idx } = key;
+  Object.assign(rival, { x, y, idx });
+  touchItems(rival);
+  assert.equal(rival.keys, 1);
+  assert.equal(game.track.me.keys, 0);
+  assert.ok(key.wait > 0 && (key.x !== x || key.y !== y));
+});
+
+test('los rivales van a por las llaves y cogen alguna en cada carrera', () => {
+  for (const id of [0, 5, 10, 15]) {
+    loadTrack(id);
+    Object.assign(game, { state: 'race', count: 0 });
+    for (let i = 0; i < 200 / STEP && game.track.cars.some(c => !c.done); i++) tick(STEP);
+    const taken = game.track.cars.reduce((n, c) => n + c.keys, 0);
+    assert.ok(taken >= 3 && taken <= 40, `${TRACKS[id].name}: ${taken}`);
+  }
+});
+
+test('un campeonato guardado de antes, sin rivales, sigue valiendo y no los deja atrás', () => {
+  const { rivals, ...old } = { ...newCup(), race: 5 };
+  assert.equal(rivals.length, 3);
+  store.set('cup', JSON.stringify(old));
+  const cup = loadCup();
+  assert.equal(cup.race, 5);
+  for (const r of cup.rivals) assert.equal(value(r), 20);
 });

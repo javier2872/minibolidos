@@ -1,3 +1,4 @@
+import { makeCarBand } from './carband.js';
 import { STEP_TIME } from './score.js';
 
 const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -45,7 +46,8 @@ function makeTools(ctx) {
 
   return { gain, noise, shape, filter, osc };
 }
-/* Por dónde sale el sonido: mix, todo; pump, lo que baja con cada bombo; echo y room, el eco y la sala */
+/* Por dónde sale el sonido: mix, todo; pump, lo que baja con cada bombo; echo y room, el eco y la sala;
+   cars, los coches; long(), los sonidos de varios compases, que cut corta al cambiar de tema */
 function makeBus(ctx, out, { gain, noise }) {
   const mix = ctx.createDynamicsCompressor();
   mix.threshold.value = -14;
@@ -59,19 +61,32 @@ function makeBus(ctx, out, { gain, noise }) {
   echo.connect(gain(0.5, pump));
   room.buffer = noise(1.8, 3);
   room.connect(gain(0.5, pump));
-  return { mix, pump, echo, room };
+  const press = ctx.createDynamicsCompressor(),
+    cars = gain(1, press);
+  press.threshold.value = -16;
+  press.ratio.value = 4;
+  press.connect(gain(2.6, mix));
+  let lane = gain(1, cars);
+  function cut(t) {
+    lane.gain.setValueAtTime(1, t);
+    lane.gain.linearRampToValueAtTime(0, t + 0.06);
+    lane = gain(1, cars);
+  }
+  return { mix, pump, echo, room, cars, long: () => lane, cut };
 }
-function makeDrums(ctx, { noise, shape, filter, osc }, { mix, pump, room }) {
-  const hiss = noise(1, 0);
-  function hit(t, len, to) {
+/* Ruido de fondo en bucle, para todo lo que sisea */
+function makeHiss(ctx, { noise }) {
+  const hiss = noise(2, 0);
+  return ([t, len], to) => {
     const n = ctx.createBufferSource();
     n.buffer = hiss;
     n.loop = true;
     n.connect(to);
     n.start(t, Math.random() * 0.5);
     n.stop(t + len);
-  }
-
+  };
+}
+function makeDrums(ctx, { shape, filter, osc }, { mix, pump, room, long }, hit) {
   return {
     kick(_, t) {
       const g = shape(0.62, t, 0.002, 0.28);
@@ -85,25 +100,25 @@ function makeDrums(ctx, { noise, shape, filter, osc }, { mix, pump, room }) {
       const f = filter('highpass', 8200, 0.7),
         g = shape(0.22 * vol, t, 0.001, 0.07);
       f.connect(g).connect(mix);
-      hit(t, 0.08, f);
+      hit([t, 0.08], f);
     },
     clap(_, t) {
       const f = filter('bandpass', 1700, 0.9),
         g = shape(0.34, t, 0.002, 0.17);
       f.connect(g).connect(mix);
       g.connect(room);
-      hit(t, 0.18, f);
+      hit([t, 0.18], f);
     },
     rise({ len }, t) {
       const time = len * STEP_TIME,
         f = filter('bandpass', 400, 1.2),
         g = ctx.createGain();
-      f.connect(g).connect(mix);
+      f.connect(g).connect(long());
       f.frequency.setValueAtTime(400, t);
       f.frequency.exponentialRampToValueAtTime(7000, t + time);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.16, t + time);
-      hit(t, time, f);
+      g.gain.exponentialRampToValueAtTime(0.06, t + time);
+      hit([t, time], f);
     },
   };
 }
@@ -153,5 +168,6 @@ function makeSynths(ctx, { shape, filter, osc }, { pump, echo, room }) {
 export function makeBand(ctx, out) {
   const tools = makeTools(ctx),
     bus = makeBus(ctx, out, tools);
-  return { ...makeDrums(ctx, tools, bus), ...makeSynths(ctx, tools, bus) };
+  const hiss = makeHiss(ctx, tools);
+  return { ...makeDrums(ctx, tools, bus, hiss), ...makeSynths(ctx, tools, bus), ...makeCarBand(ctx, tools, bus, hiss), cut: bus.cut };
 }

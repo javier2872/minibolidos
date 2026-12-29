@@ -1,5 +1,5 @@
 import { makeBand } from './band.js';
-import { BAR, STEP_TIME, notesAt } from './score.js';
+import { STEP_TIME, makeSequencer } from './score.js';
 import { game, store } from './state.js';
 
 const AHEAD = 0.3,
@@ -8,10 +8,9 @@ export let musicOn = store.get('music') !== 'no';
 let band = null,
   level = null,
   tone = null,
-  step = 0,
-  next = 0,
-  mode = 'calm';
-export const heard = { notes: 0 }; // notas mandadas a sonar; lo miran las pruebas
+  next = 0;
+const play = makeSequencer();
+export const heard = { notes: 0, song: null }; // notas mandadas a sonar y tema; lo miran las pruebas
 
 export function toggleMusic() {
   musicOn = !musicOn;
@@ -26,12 +25,15 @@ function start(ctx) {
   tone.connect(level).connect(ctx.destination);
   band = makeBand(ctx, tone);
 }
-/* La carrera arranca siempre desde el principio de la pieza; los menús, con la versión tranquila */
-function pickMode() {
-  const wanted = game.state === 'race' ? 'race' : 'calm';
-  if (wanted === mode || (wanted === 'calm' && step % BAR !== 0)) return;
-  mode = wanted;
-  step = 0;
+function playStep() {
+  const { id, changed, events } = play(game.state === 'race' ? game.trackId : 'menu');
+  if (changed) band.cut(next);
+  heard.song = id;
+  for (const e of events) {
+    band[e.on](e, next);
+    heard.notes++;
+  }
+  next += STEP_TIME;
 }
 /* Se llama en cada fotograma: prepara lo que suena en los próximos instantes. En pausa suena apagada */
 export function playMusic(ctx) {
@@ -42,13 +44,5 @@ export function playMusic(ctx) {
   tone.frequency.setTargetAtTime(game.paused ? 420 : 18000, now, 0.12);
   if (!musicOn) return;
   if (next < now) next = now + 0.05; // primera vez, o vuelta de otra app
-  while (next < now + AHEAD) {
-    pickMode();
-    for (const e of notesAt(step, mode)) {
-      band[e.on](e, next);
-      heard.notes++;
-    }
-    step++;
-    next += STEP_TIME;
-  }
+  while (next < now + AHEAD) playStep();
 }

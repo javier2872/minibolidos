@@ -175,3 +175,33 @@ test('los conos añadidos dejan un lado libre', () => {
     if (row.side !== 0) assert.ok(cones.every(i => Math.sign(i.off) === row.side));
   }
 });
+
+const obstacles = () => game.track.items.filter(i => i.type !== 'star');
+test('la eliminación empieza con la pista limpia y suma un obstáculo por circuito superado, primero los suaves', () => {
+  for (let id = 0; id < TRACKS.length; id++) {
+    game.run = { ...newRun(), round: 0 };
+    loadTrack(id);
+    assert.deepEqual([obstacles().length, game.track.cones.length], [0, 0], TRACKS[id].name);
+    const jumps = TRACKS[id].items.filter(i => i[0] === 'jump').length;
+    assert.equal(game.track.jumps.length, jumps, 'los saltos son parte del trazado');
+    game.run.round = 3;
+    loadTrack(id);
+    assert.deepEqual(
+      obstacles()
+        .map(i => i.type)
+        .sort(),
+      ['mud', 'oil', 'water'],
+    );
+    game.run.round = 7;
+    loadTrack(id);
+    assert.ok(
+      obstacles().some(i => i.type === 'hole'),
+      TRACKS[id].name,
+    );
+  }
+});
+
+test('fuera de la eliminación los circuitos conservan sus obstáculos', () => {
+  loadTrack(0);
+  assert.ok(obstacles().length > 0 && game.track.cones.length === 1);
+});

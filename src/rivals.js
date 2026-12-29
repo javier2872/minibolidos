@@ -9,13 +9,15 @@ export function slipUp(car, dt) {
     car.slipDir = Math.random() < 0.5 ? -1 : 1;
   }
 }
-/* Los rivales se apartan al lado libre cuando hay conos o un agujero */
+/* Los rivales se apartan al lado libre cuando hay conos o un agujero; si no, van a por la llave que tengan delante */
 function laneOf(car) {
   const n = game.track.pts.length,
     row = game.track.cones.find(c => mod(c.idx + CONE.steps - car.idx, n) < CONE.steps + 9);
   if (row) return -row.side * 32;
   const hole = game.track.items.find(it => it.type === 'hole' && mod(it.idx + 1 - car.idx, n) < 18);
-  return hole ? -Math.sign(hole.off) * 40 : car.lane;
+  if (hole) return -Math.sign(hole.off) * 40;
+  const key = game.track.items.find(it => it.type === 'wrench' && it.wait <= 0 && mod(it.idx + 1 - car.idx, n) < 14);
+  return key ? key.off : car.lane;
 }
 export function aiControl(car) {
   if (car.slip > 0) return { steer: car.slipDir * 0.55, gas: true, brake: false };

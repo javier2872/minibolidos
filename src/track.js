@@ -86,9 +86,10 @@ export function moveKey(key) {
   const idx = freeIdx(3, 3, key);
   if (idx !== null) Object.assign(key, itemAt('wrench', idx, Math.random() * 84 - 42), { wait: key.wait });
 }
-/* Obstáculos de más para la eliminación. Se separan cuanto se puede; si no caben, se juntan un poco,
+/* Obstáculos de la eliminación, en el orden en que llegan: primero los suaves. Se separan cuanto se puede; si no caben, se juntan un poco,
    pero siempre en el mismo lado que su vecino para que quede un paso libre */
-const EXTRAS = ['hole', 'oil', 'cones', 'mud', 'hole', 'tornado', 'water', 'hole'];
+const EXTRAS = 'water mud oil cones water tornado hole oil cones hole mud tornado hole cones hole oil tornado hole'.split(' ');
+export const OBSTACLES = [...new Set(EXTRAS)];
 function addConeRow(side) {
   const idx = freeIdx(4, CONE.steps + 6, null);
   if (idx === null) return false;

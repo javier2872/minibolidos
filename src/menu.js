@@ -12,7 +12,7 @@ import { sampleTrack } from './track.js';
 import { TRACKS } from './tracks.js';
 
 /* Qué partes del panel se ven en cada pantalla */
-const PARTS = ['tracks', 'cars', 'stats', 'modes', 'levels', 'table', 'shop', 'prefs', 'restart', 'leave'];
+const PARTS = ['tracks', 'cars', 'stats', 'modes', 'levels', 'table', 'shop', 'shopNews', 'prefs', 'restart', 'leave'];
 const SCREENS = {
   home: ['modes', 'levels', 'prefs'],
   saved: ['modes', 'restart', 'prefs'],
@@ -20,7 +20,7 @@ const SCREENS = {
   single: ['tracks', 'modes', 'levels', 'prefs'],
   pick: ['cars', 'stats', 'leave'],
   table: ['table', 'leave'],
-  shop: ['shop', 'leave'],
+  shop: ['shop', 'shopNews', 'leave'],
   pauseSingle: ['tracks', 'leave', 'prefs'],
   pause: ['leave', 'prefs'],
 };
@@ -109,7 +109,7 @@ function homeRun() {
     showMenu(
       'home',
       'Minibólidos',
-      `Solo pasa quien queda primero, y cada circuito trae más obstáculos.${record}`,
+      `Solo pasa quien queda primero, y cada circuito trae un obstáculo más; el primero va limpio.${record}`,
       'Empezar eliminación',
       () => pickCar('Empezar eliminación', beginRun),
     );
@@ -157,7 +157,7 @@ export function finish() {
     pos = place(),
     order = ranking();
   if (game.bestLap < old) store.set(lapKey(), game.bestLap);
-  if (game.cup) award(pos, order);
+  if (game.cup) award(order);
   const passed = game.run !== null && passRound(pos);
   game.track.me.human = false;
   clearInput();
@@ -201,7 +201,7 @@ function showRun(pos, passed) {
     showMenu(
       'result',
       '¡Pasas!',
-      `Circuitos superados: ${done} de ${total}. El siguiente, ${TRACKS[game.run.order[done]].name}, trae más obstáculos.`,
+      `Circuitos superados: ${done} de ${total}. El siguiente, ${TRACKS[game.run.order[done]].name}, trae ${done === 1 ? 'un obstáculo' : `${done} obstáculos`}.`,
       'Siguiente circuito',
       startRace,
     );
@@ -228,10 +228,17 @@ function showCup(pos, times) {
   showMenu(
     'table',
     headline(pos),
-    `Carrera ${game.cup.race} de ${CUP_RACES}. Llaves: ${game.track.keys} de la pista y ${KEYS_BONUS[pos - 1]} por tu puesto.`,
+    `Carrera ${game.cup.race} de ${CUP_RACES}. Llaves: ${game.track.me.keys} de la pista y ${KEYS_BONUS[pos - 1]} por tu puesto.`,
     'Ir al taller',
     showShop,
   );
+}
+/* Qué ha comprado un rival desde la última carrera */
+function rivalNews({ keys, bought }, i) {
+  const car = carOf(i + 1),
+    list = bought.map(b => UPGRADES[b][0]).join(', '),
+    saving = keys ? `Nada, ahorra ${keys} ${keys === 1 ? 'llave' : 'llaves'}` : 'Nada';
+  return `<li style="--c:${COLORS[car]}"><i></i>${CARS[car].name}<span>${list || saving}</span></li>`;
 }
 export function showShop() {
   $('shop').innerHTML = UPGRADES.map(([name, what], i) => {
@@ -239,6 +246,7 @@ export function showShop() {
       cost = COSTS[n];
     return `<button data-i="${i}" ${cost <= game.cup.keys ? '' : 'disabled'}><span>${name}<small>${what}</small></span>${pips(CARS[carOf(0)].base[i], n)}<b>${cost ? `${cost} llaves` : 'Al máximo'}</b></button>`;
   }).join('');
+  $('shopNews').innerHTML = '<li>Compras de los rivales:</li>' + game.cup.rivals.map(rivalNews).join('');
   showMenu(
     'shop',
     'Taller',

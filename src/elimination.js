@@ -4,7 +4,7 @@ import { game, saved, store } from './state.js';
 import { TRACKS } from './tracks.js';
 
 /* Eliminación: solo pasa el primero. Se recorren todos los circuitos, más o menos de fácil a difícil,
-   y a cada uno se le suman tantos obstáculos como circuitos superados, mientras quepan */
+   el primero, limpio; después, tantos obstáculos como circuitos superados, mientras quepan */
 export function newRun() {
   const order = TRACKS.map((_, id) => ({ id, at: id + 4 * Math.random() }))
     .sort((a, b) => a.at - b.at)

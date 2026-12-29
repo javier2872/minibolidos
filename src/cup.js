@@ -1,4 +1,4 @@
-import { CARS, COLORS, COSTS, CUP_RACES, KEYS_BONUS, LEVELS, NO_UPGRADES, POINTS, UPGRADES } from './config.js';
+import { CARS, COLORS, COSTS, CUP_RACES, KEYS_BONUS, KEYS_USUAL, LEVELS, NO_UPGRADES, POINTS, UPGRADES } from './config.js';
 import { game, store } from './state.js';
 import { TRACKS } from './tracks.js';
 
@@ -7,8 +7,9 @@ export const rules = () => LEVELS[current().level];
 /* Qué coche lleva cada uno: tú, el elegido; los rivales, los otros tres. Los guardados de antes no lo dicen: es el 0 */
 export function carOf(who) {
   const mine = current().car ?? 0;
-  return who === 0 ? mine : CARS.map((_, i) => i).filter(i => i !== mine)[who - 1];
+  return who === 0 ? mine : rivalCar(mine, who);
 }
+const rivalCar = (mine, who) => CARS.map((_, i) => i).filter(i => i !== mine)[who - 1];
 
 export function newCup() {
   const ids = TRACKS.map((_, i) => i);
@@ -26,11 +27,18 @@ export function newCup() {
     last: zeros,
     keys: 0,
     up: [...NO_UPGRADES],
+    rivals: newRivals(),
   };
 }
+const newRivals = () => COLORS.slice(1).map(() => ({ keys: 0, up: [...NO_UPGRADES], bought: [] }));
+/* Llaves y mejoras de cada uno: las tuyas están en el propio campeonato y las de los rivales, en su lista */
+export const garageOf = who => (who === 0 ? game.cup : game.cup.rivals[who - 1]);
 export const saveCup = () => store.set('cup', game.cup.race < CUP_RACES ? JSON.stringify(game.cup) : '');
 export const listOf = (a, len, max) => Array.isArray(a) && a.length === len && a.every(v => Number.isInteger(v) && v >= 0 && v <= max);
 export const validCar = c => listOf([c.car ?? 0], 1, CARS.length - 1);
+const validGarage = g => listOf(g?.up, UPGRADES.length, COSTS.length) && listOf([g.keys], 1, 9999);
+const validRival = r => validGarage(r) && Array.isArray(r.bought) && listOf(r.bought, r.bought.length, UPGRADES.length - 1);
+const validRivals = list => Array.isArray(list) && list.length === COLORS.length - 1 && list.every(validRival);
 function validCup(c) {
   return (
     listOf(c?.order, CUP_RACES, TRACKS.length - 1) &&
@@ -38,27 +46,39 @@ function validCup(c) {
     c.level < LEVELS.length &&
     listOf(c.points, COLORS.length, 999) &&
     listOf(c.last, COLORS.length, 999) &&
-    listOf(c.up, UPGRADES.length, COSTS.length) &&
-    listOf([c.keys], 1, 9999) &&
+    validGarage(c) &&
+    (c.rivals === undefined || validRivals(c.rivals)) &&
     validCar(c)
   );
+}
+/* Los campeonatos guardados de antes no tienen llaves de rivales: se les dan las que habrían ganado hasta aquí */
+function withRivals(c) {
+  if (c.rivals) return c;
+  c.rivals = newRivals();
+  c.rivals.forEach((r, i) => {
+    r.keys = c.race * KEYS_USUAL;
+    spend(r, rivalCar(c.car ?? 0, i + 1));
+    r.bought = [];
+  });
+  return c;
 }
 export function loadCup() {
   try {
     const c = JSON.parse(store.get('cup') || 'null');
-    return validCup(c) ? c : null;
+    return validCup(c) ? withRivals(c) : null;
   } catch {
     return null;
   } // guardado dañado: se empieza de cero
 }
-export function award(pos, order) {
+export function award(order) {
   game.cup.last = COLORS.map(() => 0);
   game.cup.points = [...game.cup.points];
   order.forEach((c, i) => {
     game.cup.last[c.who] = POINTS[i];
     game.cup.points[c.who] += POINTS[i];
+    garageOf(c.who).keys += c.keys + KEYS_BONUS[i];
   });
-  game.cup.keys += game.track.keys + KEYS_BONUS[pos - 1];
+  game.cup.rivals.forEach((r, i) => spend(r, carOf(i + 1)));
   game.cup.race++;
   saveCup();
 }
@@ -66,12 +86,25 @@ export function award(pos, order) {
 export const standings = () =>
   game.cup.points.map((pts, who) => ({ who, pts, last: game.cup.last[who] })).sort((a, b) => b.pts - a.pts || b.last - a.last);
 /* Gasta las llaves en una mejora. false si no llegan o ya está al máximo */
+function pay(garage, i) {
+  const cost = COSTS[garage.up[i]];
+  if (!(cost <= garage.keys)) return false;
+  garage.keys -= cost;
+  garage.up[i]++;
+  return true;
+}
+/* Un rival compra mientras le lleguen las llaves: primero lo menos mejorado y, a igualdad, el punto flojo de su coche */
+function spend(rival, car) {
+  const { base } = CARS[car];
+  rival.bought = [];
+  for (;;) {
+    const [i] = UPGRADES.map((_, k) => k).sort((a, b) => rival.up[a] - rival.up[b] || base[a] - base[b]);
+    if (!pay(rival, i)) return;
+    rival.bought.push(i);
+  }
+}
 export function upgrade(i) {
-  const cup = game.cup,
-    cost = COSTS[cup.up[i]];
-  if (!(cost <= cup.keys)) return false;
-  cup.keys -= cost;
-  cup.up[i]++;
+  if (!pay(game.cup, i)) return false;
   saveCup();
   return true;
 }

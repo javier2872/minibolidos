@@ -179,11 +179,10 @@ const TOUCH = {
     }
   },
   wrench(car, it) {
-    if (!car.human) return;
-    game.track.keys++;
+    car.keys++;
     it.wait = 4;
     moveKey(it);
-    game.onBeep(990, 0.12);
+    if (car.human) game.onBeep(990, 0.12);
   },
 };
 export function touchItems(car) {

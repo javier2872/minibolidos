@@ -35,7 +35,8 @@ export const COLORS = ['#e3262e', '#2462d8', '#ffc917', '#8a35b8'];
 export const POINTS = [10, 6, 4, 2];
 export const CUP_RACES = 9,
   KEYS_ON_TRACK = 4,
-  KEYS_BONUS = [3, 2, 1, 0];
+  KEYS_BONUS = [3, 2, 1, 0],
+  KEYS_USUAL = 4; // las que suele sacar un rival en una carrera, para los campeonatos guardados de antes
 export const COSTS = [3, 5, 8, 12]; // llaves para subir cada mejora a los niveles 1 a 4
 export const UPGRADES = [
   ['Motor', 'Más velocidad punta'],

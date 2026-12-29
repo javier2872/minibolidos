@@ -1,8 +1,8 @@
 import { CARS, COLORS, EVEN, KEYS_ON_TRACK, NO_UPGRADES, PHYS, THEMES } from './config.js';
-import { carOf, rules, standings } from './cup.js';
+import { carOf, garageOf, rules, standings } from './cup.js';
 import { rounds } from './elimination.js';
 import { game } from './state.js';
-import { addObstacles, itemAt, makeCover, makeItems, makeJump, moveKey, pointAt, sampleTrack } from './track.js';
+import { OBSTACLES, addObstacles, itemAt, makeCover, makeItems, makeJump, moveKey, pointAt, sampleTrack } from './track.js';
 import { TRACKS } from './tracks.js';
 
 /* Lo que cambia el taller. up: niveles 0 a 4 de cada mejora, en el orden de UPGRADES */
@@ -24,9 +24,10 @@ export function makeTune(levels, pace) {
 }
 /* Los puntos del coche y lo comprado en el taller, contados desde el coche normal */
 export const levelsOf = (car, up) => CARS[car].base.map((b, i) => b - EVEN + up[i]);
-/* En el campeonato los rivales también mejoran; en la eliminación empiezan más flojos y aprietan poco a poco */
+/* En el campeonato los rivales mejoran con sus llaves; en la eliminación empiezan más flojos y aprietan poco a poco */
+const CUP_PACE = 0.97; // sin mejoras
 function rivalPace() {
-  if (game.cup) return rules().pace * (0.95 + 0.019 * game.cup.race);
+  if (game.cup) return rules().pace * CUP_PACE;
   return rules().pace * (game.run ? 0.9 + 0.007 * rounds() : 1);
 }
 export function makeCar(who, slot) {
@@ -55,20 +56,21 @@ export function makeCar(who, slot) {
     air: 0,
     cone: 0,
     laps: 0,
+    keys: 0, // cogidas en esta carrera
     wreck: null,
     slip: 0,
     slipDir: 1,
     lane: [-5, 24, -24, 10][who],
     done: 0,
     // la dificultad solo cambia a los rivales
-    tune: makeTune(levelsOf(car, who === 0 && game.cup ? game.cup.up : NO_UPGRADES), who === 0 ? 1 : skill * rivalPace()),
+    tune: makeTune(levelsOf(car, game.cup ? garageOf(who).up : NO_UPGRADES), who === 0 ? 1 : skill * rivalPace()),
   };
 }
 export function loadTrack(id) {
   game.trackId = id;
   const theme = THEMES[TRACKS[id].theme];
   game.track = { ...TRACKS[id], ...theme, pts: sampleTrack(TRACKS[id].pts), cones: [], loose: [] };
-  const list = TRACKS[id].items;
+  const list = TRACKS[id].items.filter(([type]) => !game.run || !OBSTACLES.includes(String(type))); // la eliminación empieza con la pista limpia
   game.track.covers = list.filter(i => i[0] === 'tunnel' || i[0] === 'bridge').map(makeCover);
   game.track.decks = list.filter(i => i[0] === 'deck').map(([, t, len]) => ({ from: pointAt(t), len }));
   game.track.jumps = list.filter(i => i[0] === 'jump').map(makeJump);
@@ -87,7 +89,6 @@ export function resetRace() {
   const grid = game.cup && game.cup.race > 0 ? standings().map(e => e.who) : [3, 2, 1, 0];
   game.track.cars = grid.map(makeCar);
   game.track.me = game.track.cars.find(c => c.who === 0);
-  game.track.keys = 0;
   game.track.loose = [];
   for (const it of game.track.items) it.wait = 0;
   game.clock = 0;

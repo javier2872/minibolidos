@@ -360,7 +360,7 @@ function drawHud() {
   setText('time', fmt(game.track.me.done || game.clock));
   $('keys').hidden = !game.cup && !game.run;
   // al cruzar la meta, las llaves de la pista ya están sumadas en el campeonato
-  if (game.cup) setText('keys', `Llaves ${game.cup.keys + (game.state === 'race' ? game.track.keys : 0)}`);
+  if (game.cup) setText('keys', `Llaves ${game.cup.keys + (game.state === 'race' ? game.track.me.keys : 0)}`);
   if (game.run) setText('keys', `Circuito ${game.run.order.indexOf(game.trackId) + 1}/${TRACKS.length}`);
   setText('msg', game.count > 0 ? String(Math.ceil(game.count)) : game.clock < 0.8 && game.state === 'race' ? '¡Ya!' : '');
 }

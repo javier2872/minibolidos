@@ -213,7 +213,7 @@ ALL_DONE = "count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60})"
 
 def test_hud(page):
     check('los tiempos nunca llegan a 60 segundos', page.evaluate('[59.97,119.96,59.94,75.25].map(fmt)') == ['1:00.0', '2:00.0', '0:59.9', '1:15.3'], page.evaluate('[59.97,119.96,59.94,75.25].map(fmt)'))
-    page.evaluate(f"store.set('cup','');mode=1;goHome();$('go').click();$('go').click();{ALL_DONE};track.keys=4")
+    page.evaluate(f"store.set('cup','');mode=1;goHome();$('go').click();$('go').click();{ALL_DONE};track.me.keys=4")
     page.wait_for_timeout(100)
     before = page.evaluate(HUD_KEYS)
     page.evaluate('finish()')
@@ -301,12 +301,13 @@ def test_elimination(page):
     page.evaluate("store.set('run','');mode=0;goHome()")
     page.tap('#modes button:nth-child(3)')
     begin(page)
-    check('eliminación: empieza sin obstáculos de más', page.evaluate("run.round===0&&state==='race'"))
+    check('eliminación: empieza sin ningún obstáculo', page.evaluate("run.round===0&&state==='race'&&track.items.every(i=>i.type==='star')&&track.cones.length===0"))
     page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
     page.wait_for_timeout(1500)
     check('primero: pasa y se guarda', page.inner_text('#title') == '¡Pasas!' and page.evaluate('loadRun().round===1'))
     check('  textos dentro de sus cajas', page.evaluate(FITS))
     page.tap('#go')
+    check('  segundo circuito: un obstáculo', page.evaluate("track.items.filter(i=>i.type!=='star').length===1"))
     page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who===2?50:60+c.who});finish()")
     page.wait_for_timeout(1500)
     check('segundo: eliminado y borrado', page.inner_text('#title') == 'Eliminado' and page.evaluate('loadRun()===null&&bestRun()===1'), page.inner_text('#info'))
@@ -345,19 +346,20 @@ def night_light(page, name):
     return light
 
 
-LOUD = """async mode=>{const {makeBand}=await import('./band.js'),c=new OfflineAudioContext(1,44100*8,44100),b=makeBand(c,c.destination);for(let s=0;s<64;s++)for(const e of notesAt(s+24*16*(mode==='race'),mode))b[e.on](e,.05+s*STEP_TIME);const d=(await c.startRendering()).getChannelData(0);return d.reduce((m,v)=>Math.max(m,Math.abs(v)),0)}"""
+LOUD = """async id=>{const {makeBand}=await import('./band.js'),bars=id==='menu'?[0]:[0,12,28];let top=0;for(const bar of bars){const c=new OfflineAudioContext(1,44100*8,44100),b=makeBand(c,c.destination);for(let s=0;s<64;s++)for(const e of notesAt(s+bar*16,id))b[e.on](e,.05+s*STEP_TIME);const d=(await c.startRendering()).getChannelData(0);top=Math.max(top,d.reduce((m,v)=>Math.max(m,Math.abs(v)),0))}return top}"""
 
 
 def test_music(page):
     page.evaluate('mode=0;goHome()')
-    for kind in ('race', 'calm'):
-        peak = page.evaluate(LOUD, kind)
-        check(f'música {kind}: suena y no satura', .1 < peak < 1.3, round(peak, 2))
+    peaks = {str(k): round(page.evaluate(LOUD, k), 2) for k in ['menu', *range(19)]}
+    check('música: los 20 temas suenan y no saturan', all(.1 < p < 1.6 for p in peaks.values()), peaks)
     begin(page)
     page.wait_for_timeout(500)
     before = page.evaluate('heard.notes')
     page.wait_for_timeout(500)
     check('la música avanza durante la carrera', page.evaluate('heard.notes') > before > 0)
+    page.wait_for_timeout(1700)
+    check('  y es la del circuito', page.evaluate('heard.song===trackId'), page.evaluate('heard.song'))
     page.tap('#pause')
     check('  textos dentro de sus cajas', page.evaluate(FITS))
     page.tap('#music')
@@ -367,6 +369,8 @@ def test_music(page):
     check('Música: no la para y se recuerda', page.evaluate('heard.notes') == before and page.evaluate("store.get('music')==='no'&&soundOn"))
     page.tap('#music')
     page.evaluate('goHome()')
+    page.wait_for_timeout(2100)
+    check('en el menú vuelve la del menú', page.evaluate("heard.song==='menu'"))
 
 
 def test_covers_and_night(page):
@@ -436,7 +440,7 @@ def test_cup(page):
     check('9 circuitos distintos de los 19', len(set(order)) == 9 and all(0 <= i < 19 for i in order), order)
     check('hay llaves en la pista', page.evaluate("track.items.filter(i=>i.type==='wrench').length===4"))
     page.evaluate("paused=true;count=0;(()=>{const k=track.items.find(i=>i.type==='wrench');track.me.x=k.x;track.me.y=k.y;track.me.idx=k.idx;touchItems(track.me)})()")
-    check('coger una llave la suma', page.evaluate('track.keys>=1'))
+    check('coger una llave la suma', page.evaluate('track.me.keys===1&&track.cars.every(c=>c===track.me||c.keys===0)'))
     names = []
     for i in range(9):
         names.append(page.evaluate('TRACKS.findIndex(t=>t.name===track.name)'))
@@ -458,7 +462,8 @@ def test_cup(page):
 
 
 def test_shop(page):
-    page.evaluate('cup.keys=9;showShop()')
+    page.evaluate('cup.keys=9;cup.rivals[0].bought=[0,2,4];cup.rivals[1].bought=[];cup.rivals[1].keys=1;showShop()')
+    check('  taller: dice qué ha comprado cada rival', page.evaluate("[...document.querySelectorAll('#shopNews span')].slice(0,2).map(e=>e.textContent).join('/')") == 'Motor, Neumáticos, Chasis/Nada, ahorra 1 llave')
     before = page.evaluate('makeCar(0,0).tune')
     shot(page, 'taller')
     check('  taller: textos dentro de sus cajas', page.evaluate(FITS))
