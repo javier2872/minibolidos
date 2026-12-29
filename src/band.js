@@ -1,5 +1,6 @@
 import { makeCarBand } from './carband.js';
-import { STEP_TIME } from './score.js';
+import { makeJungle } from './jungle.js';
+import { STEP_TIME } from './meter.js';
 
 const hz = note => 440 * 2 ** ((note - 69) / 12);
 
@@ -45,6 +46,23 @@ export function makeTools(ctx) {
   }
 
   return { gain, noise, shape, filter, osc };
+}
+/* Los picos se redondean en vez de cortarse: por debajo de CLEAN no cambia nada y nunca se pasa de CLEAN + SOFT.
+   Así un golpe con la música y el motor encima no cruje */
+const CLEAN = 0.4,
+  SOFT = 0.22,
+  RANGE = 4; // hasta dónde llegan los golpes sin limitar
+export function makeLimiter(ctx, out) {
+  const push = ctx.createGain(),
+    shaper = ctx.createWaveShaper();
+  push.gain.value = 1 / RANGE;
+  shaper.curve = new Float32Array(4097).map((_, i) => {
+    const x = ((i - 2048) / 2048) * RANGE,
+      over = Math.max(0, Math.abs(x) - CLEAN);
+    return Math.sign(x) * (Math.min(Math.abs(x), CLEAN) + SOFT * Math.tanh(over / SOFT));
+  });
+  push.connect(shaper).connect(out);
+  return push;
 }
 /* Por dónde sale el sonido: mix, todo; pump, lo que baja con cada bombo; echo y room, el eco y la sala;
    cars, los coches; long(), los sonidos de varios compases, que cut corta al cambiar de tema */
@@ -164,10 +182,31 @@ function makeSynths(ctx, { shape, filter, osc }, { pump, echo, room }) {
     },
   };
 }
+const JUNGLE = 'guitar fuzz reverse organ farfisa theremin tumba guiro conga timbal bell bird frog laser boing dub'.split(' '),
+  JUNGLE_LEVEL = { before: 0.45, after: 1.7 }; // antes y después del limitador, para que suene como los demás temas
+/* Los de la cumbia llevan muchos nodos: no se montan hasta que suena la primera */
+function jungle(ctx, tools, out, hiss) {
+  const limiter = makeLimiter(ctx, tools.gain(JUNGLE_LEVEL.after, out));
+  return makeJungle(ctx, tools, tools.gain(JUNGLE_LEVEL.before, limiter), hiss);
+}
+function whenNeeded(make) {
+  let made = null;
+  const play = name => (e, t) => {
+    made ??= make();
+    made[name](e, t);
+  };
+  return Object.fromEntries(JUNGLE.map(name => [name, play(name)]));
+}
 /* Los instrumentos. Vale para el audio del juego y para grabar la pieza sin oírla (OfflineAudioContext) */
 export function makeBand(ctx, out) {
   const tools = makeTools(ctx),
     bus = makeBus(ctx, out, tools);
   const hiss = makeHiss(ctx, tools);
-  return { ...makeDrums(ctx, tools, bus, hiss), ...makeSynths(ctx, tools, bus), ...makeCarBand(ctx, tools, bus, hiss), cut: bus.cut };
+  return {
+    ...makeDrums(ctx, tools, bus, hiss),
+    ...makeSynths(ctx, tools, bus),
+    ...makeCarBand(ctx, tools, bus, hiss),
+    ...whenNeeded(() => jungle(ctx, tools, out, hiss)),
+    cut: bus.cut,
+  };
 }

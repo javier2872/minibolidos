@@ -1,12 +1,9 @@
+import { CUMBIA, CUMBIA_LAYERS } from './cumbia.js';
+import { BAR, LOOP, marksAt } from './meter.js';
 import { MENU, SONGS } from './songs.js';
 
 /* La partitura: monta cada tema de songs.js por partes. Solo dice qué suena en cada semicorchea;
-   los instrumentos están en band.js y carband.js */
-export const BPM = 132, // pulsos por minuto, los mismos en todos los temas: así se pasa de uno a otro sin saltos
-  STEP_TIME = 60 / BPM / 4,
-  BAR = 16,
-  LOOP = 8; // compases de cada vuelta de acordes
-
+   los instrumentos están en band.js, carband.js y jungle.js, y el montaje de las cumbias, en cumbia.js */
 /* --- Lectura de los temas --- */
 const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /* 'F#m' → bajo grave y las tres notas del acorde, recogidas en la misma octava para que no den saltos */
@@ -75,9 +72,9 @@ const FORMS = [
 ];
 const CALM = [{ bars: 16, verse: 0, pad: true, pluck: true, soft: true, open: [0.15, 0.35] }];
 const lengthOf = form => form.reduce((n, p) => n + p.bars, 0);
-export const barsOf = id => lengthOf(id === 'menu' ? CALM : FORMS[SONGS[id].form]);
+export const barsOf = id => lengthOf(themeOf(id).parts);
 /** @type {Map<any, any>} */
-const THEMES = new Map(SONGS.map((song, id) => [id, { ...readSong(song), parts: FORMS[song.form] }]));
+const THEMES = new Map(SONGS.map((song, id) => [id, { ...readSong(song), parts: song.cumbia ? CUMBIA : FORMS[song.form] }]));
 THEMES.set('menu', { ...readSong(MENU), bass: 0, arp: 0, groove: 0, parts: CALM });
 export const themeOf = id => THEMES.get(id);
 
@@ -111,7 +108,7 @@ function pads({ part, s, chord, whole }) {
 }
 function arpeggio({ theme, part, at, s, chord }) {
   const i = ARPS[theme.arp][s];
-  if (i === null || (part.soft && s % 2 === 1)) return [];
+  if (!part.open || i === null || (part.soft && s % 2 === 1)) return [];
   const open = part.open[0] + ((part.open[1] - part.open[0]) * (at + s / BAR)) / part.bars;
   return [{ on: 'arp', note: chord.notes[i % 3] + 12 * Math.floor(i / 3) + 12, vol: s % 4 === 0 ? 0.9 : 0.6, open }];
 }
@@ -124,7 +121,7 @@ function melody({ part, at, s, verse }) {
       part.pluck || len === 1 ? { on: 'arp', note, vol: part.pluck ? 0.7 : 1.4, open: 0.7 } : { on: 'lead', note, len },
     );
 }
-/* Marcas de los coches: cada `every` compases, en el compás `bar` y la semicorchea `s`; needs, lo que debe tener la parte */
+/* Marcas de los coches */
 const STREET_MARKS = [
     { every: 4, bar: 1, s: 8, needs: 'bass', make: root => ({ on: 'rev', note: root + 12 }) },
     { every: 4, bar: 3, s: 2, needs: 'bass', make: root => ({ on: 'pass', note: root + 12, vol: 1 }) },
@@ -138,8 +135,6 @@ const STREET_MARKS = [
     { every: 4, bar: 1, s: 14, make: () => ({ on: 'ratchet', vol: 0.5 }) },
     { every: 8, bar: 4, s: 2, make: root => ({ on: 'pass', note: root + 12, vol: 0.5 }) },
   ];
-const marksAt = (marks, { part, at, s, chord }) =>
-  marks.filter(m => at % m.every === m.bar && s === m.s && (!m.needs || part[m.needs])).map(m => m.make(chord.root));
 const pitlane = now => marksAt(PIT_MARKS, now);
 function street(now) {
   const { theme, part, at, s, chord } = now,
@@ -152,19 +147,25 @@ function street(now) {
   return out;
 }
 
+/* Qué capas suenan en cada tema */
+function layersOf(id, { cumbia }) {
+  if (id === 'menu') return [pads, arpeggio, melody, pitlane];
+  if (cumbia) return [drums, pads, arpeggio, ...CUMBIA_LAYERS];
+  return [drums, bass, pads, arpeggio, melody, street];
+}
 /* Lo que empieza a sonar en una semicorchea contada desde el principio del tema. id: circuito o 'menu' */
 export function notesAt(step, id) {
   const theme = THEMES.get(id),
     bar = Math.floor(step / BAR) % lengthOf(theme.parts),
     s = step % BAR;
   const { part, at } = partAt(theme.parts, bar),
-    verse = theme.verses[part.verse],
-    half = 2 * (at % LOOP);
+    verse = theme.verses[part.verse ?? 0],
+    half = 2 * ((at + (part.from ?? 0)) % LOOP);
   const [first, second] = [verse.chords[half], verse.chords[half + 1]],
     chord = s < BAR / 2 ? first : second,
     now = { theme, part, at, s, verse, chord, whole: first.root === second.root && first.notes.join() === second.notes.join() };
   /** @type {Array<any>} */
-  const out = [drums, bass, pads, arpeggio, melody, id === 'menu' ? pitlane : street].flatMap(f => f(now));
+  const out = layersOf(id, theme).flatMap(f => f(now));
   return out;
 }
 

@@ -346,12 +346,14 @@ def night_light(page, name):
     return light
 
 
-LOUD = """async id=>{const {makeBand}=await import('./band.js'),bars=id==='menu'?[0]:[0,12,28];let top=0;for(const bar of bars){const c=new OfflineAudioContext(1,44100*8,44100),b=makeBand(c,c.destination);for(let s=0;s<64;s++)for(const e of notesAt(s+bar*16,id))b[e.on](e,.05+s*STEP_TIME);const d=(await c.startRendering()).getChannelData(0);top=Math.max(top,d.reduce((m,v)=>Math.max(m,Math.abs(v)),0))}return top}"""
+LOUD = """async id=>{const {makeBand}=await import('./band.js'),bars=id==='menu'?[0]:[0,12,20];let top=0;for(const bar of bars){const c=new OfflineAudioContext(1,44100*8,44100),b=makeBand(c,c.destination);for(let s=0;s<64;s++)for(const e of notesAt(s+bar*16,id))b[e.on](e,.05+s*STEP_TIME);const d=(await c.startRendering()).getChannelData(0);top=Math.max(top,d.reduce((m,v)=>Math.max(m,Math.abs(v)),0))}return top}"""
 
 
 def test_music(page):
     page.evaluate('mode=0;goHome()')
     peaks = {str(k): round(page.evaluate(LOUD, k), 2) for k in ['menu', *range(19)]}
+    levels = {k: page.evaluate(LOUDNESS, k) for k in (0, 3, 9, 12, 15, 16)}
+    check('  las cumbias, tan fuertes como los demás', max(levels.values()) - min(levels.values()) < 3, levels)
     check('música: los 20 temas suenan y no saturan', all(.1 < p < 1.6 for p in peaks.values()), peaks)
     begin(page)
     page.wait_for_timeout(500)
@@ -401,14 +403,17 @@ def test_effects(page):
     peaks = {k: page.evaluate(RENDER, k) for k in ['motor', 'heli', 'crash', 'fall', 'drop', 'bump', 'skid', 'lastLap', 'lamp', 'go']}
     check('efectos: todos suenan y ninguno satura', all(.05 < p < 1.2 for p in peaks.values()), peaks)
     check('  sin coche ni helicóptero, silencio', page.evaluate(RENDER, 'nada') < .001)
-    mix = {k: max(page.evaluate(MIX, k) for _ in range(4)) for k in ['bump', 'drop', 'crash', 'fall', 'go', 'lastLap']}
+    mix = {k: max(page.evaluate(MIX, [k, i]) for i in (0, 3, 12, 15)) for k in ['bump', 'drop', 'crash', 'fall', 'go', 'lastLap']}
     check('  un golpe con la música y el motor no cruje', all(p < 1 for p in mix.values()), mix)
     check('las reglas piden los sonidos por el aviso que les da main', page.evaluate('game.onSound===playSound'))
 
 
+# Los temas suenan igual de fuerte: nivel de su parte completa, sin los graves que un móvil no da
+LOUDNESS = """async id=>{const {makeBand}=await import('./band.js'),from=themeOf(id).cumbia?18:barsOf(id)-20,c=new OfflineAudioContext(1,44100*7,44100),f=c.createBiquadFilter();f.type='highpass';f.frequency.value=350;f.connect(c.destination);const b=makeBand(c,f);
+  for(let s=0;s<56;s++)for(const e of notesAt(s+from*16,id))b[e.on](e,.05+s*STEP_TIME);const d=(await c.startRendering()).getChannelData(0);return +(10*Math.log10(d.reduce((m,v)=>m+v*v,0)/d.length)).toFixed(1)}"""
 # Lo peor que puede coincidir: música, motor, derrape y un golpe, con los volúmenes del juego
-MIX = """async kind=>{const {makeEffects}=await import('./effects.js'),{makeBand}=await import('./band.js'),c=new OfflineAudioContext(2,44100*3,44100),at=v=>{const n=c.createGain();n.gain.value=v;n.connect(c.destination);return n};
-  const e=makeEffects(c,at(.9)),b=makeBand(c,at(.34));for(let s=0;s<20;s++)for(const n of notesAt(s+16*16,0))b[n.on](n,.05+s*STEP_TIME);
+MIX = """async ([kind,id])=>{const {makeEffects}=await import('./effects.js'),{makeBand}=await import('./band.js'),c=new OfflineAudioContext(2,44100*3,44100),at=v=>{const n=c.createGain();n.gain.value=v;n.connect(c.destination);return n};
+  const e=makeEffects(c,at(.9)),b=makeBand(c,at(.34));for(let s=0;s<20;s++)for(const n of notesAt(s+18*16,id))b[n.on](n,.05+s*STEP_TIME);
   e.motor({speed:300,gas:true,on:true});e.play.skid(.9);e.play[kind](1);const d=(await c.startRendering()).getChannelData(0);return +d.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(2)}"""
 
 

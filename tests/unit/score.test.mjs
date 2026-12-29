@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BAR, LOOP, barsOf, makeSequencer, notesAt, themeOf } from '../../src/score.js';
+import { BAR, LOOP } from '../../src/meter.js';
+import { barsOf, makeSequencer, notesAt, themeOf } from '../../src/score.js';
 import { SONGS } from '../../src/songs.js';
 import { TRACKS } from '../../src/tracks.js';
 
@@ -10,7 +11,9 @@ const kicks = (id, bar) =>
   Array.from({ length: BAR }, (_, s) => notesAt(bar * BAR + s, id))
     .flat()
     .filter(e => e.on === 'kick').length;
-const CAR_SOUNDS = ['gears', 'rev', 'pass', 'skid', 'pop', 'ratchet', 'door'];
+const CAR_SOUNDS = ['gears', 'pass', 'skid', 'pop', 'door'],
+  TRANCE = ['rev', 'ratchet', 'bass', 'arp', 'pad', 'lead'],
+  CUMBIA = ['guiro', 'conga', 'timbal', 'bell', 'tumba', 'organ', 'arp', 'pad', 'reverse', 'dub', 'laser', 'bird'];
 
 test('cada circuito tiene su tema, y no hay dos iguales', () => {
   assert.equal(SONGS.length, TRACKS.length);
@@ -40,12 +43,15 @@ test('cada tema da la vuelta sin cortes', () => {
   for (const id of ['menu', ...IDS]) for (let s = 0; s < 2 * BAR; s++) assert.deepEqual(notesAt(s + barsOf(id) * BAR, id), notesAt(s, id));
 });
 
-test('todos los circuitos llevan sonidos de coche, un respiro sin bombo y la melodía', () => {
+test('todos los circuitos llevan sonidos de coche, sus instrumentos, un respiro sin bombo y ritmo desde el primer compás', () => {
   for (const id of IDS) {
     const heard = new Set(all(id).map(e => e.on));
-    for (const sound of CAR_SOUNDS) assert.ok(heard.has(sound), `${SONGS[id].name}: falta ${sound}`);
+    const { cumbia, voice, back } = SONGS[id],
+      own = cumbia ? [...CUMBIA, voice, back] : TRANCE;
+    for (const sound of [...CAR_SOUNDS, ...own]) assert.ok(heard.has(sound), `${SONGS[id].name}: falta ${sound}`);
     const bars = Array.from({ length: barsOf(id) }, (_, bar) => kicks(id, bar));
-    assert.ok(bars.includes(0) && bars[0] === 4, SONGS[id].name);
+    if (cumbia) assert.equal(notesAt(0, id)[0].on, 'guiro', 'mientras baja el semáforo');
+    assert.ok(bars.includes(0) && bars[cumbia ? 2 : 0] === 4, SONGS[id].name);
   }
 });
 

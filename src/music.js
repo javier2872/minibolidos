@@ -1,5 +1,6 @@
 import { makeBand } from './band.js';
-import { STEP_TIME, makeSequencer } from './score.js';
+import { STEP_TIME } from './meter.js';
+import { makeSequencer } from './score.js';
 import { game, store } from './state.js';
 
 const AHEAD = 0.3,

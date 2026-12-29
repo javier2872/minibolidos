@@ -1,26 +1,9 @@
-import { makeHiss, makeTools } from './band.js';
+import { makeHiss, makeLimiter, makeTools } from './band.js';
 import { makeEngine, makeRevs, makeWorkshop } from './carband.js';
 import { CRASH } from './config.js';
 
 /* Los sonidos de la carrera, sintetizados. Vale para el juego y para grabarlos sin oírlos (OfflineAudioContext).
    Los golpes van por su propio compresor (loud): así un choque no hunde el motor */
-/* Los picos se redondean en vez de cortarse: por debajo de CLEAN no cambia nada y nunca se pasa de CLEAN + SOFT.
-   Así un golpe con la música y el motor encima no cruje */
-const CLEAN = 0.4,
-  SOFT = 0.22,
-  RANGE = 4; // hasta dónde llegan los golpes sin limitar
-function makeLimiter(ctx, out) {
-  const push = ctx.createGain(),
-    shaper = ctx.createWaveShaper();
-  push.gain.value = 1 / RANGE;
-  shaper.curve = new Float32Array(4097).map((_, i) => {
-    const x = ((i - 2048) / 2048) * RANGE,
-      over = Math.max(0, Math.abs(x) - CLEAN);
-    return Math.sign(x) * (Math.min(Math.abs(x), CLEAN) + SOFT * Math.tanh(over / SOFT));
-  });
-  push.connect(shaper).connect(out);
-  return push;
-}
 function makeOuts(ctx, out) {
   const limiter = makeLimiter(ctx, out);
   return [

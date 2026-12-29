@@ -3,7 +3,21 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const RULES = ['config', 'tracks', 'state', 'track', 'cars', 'rivals', 'physics', 'cup', 'elimination', 'songs', 'score'];
+const RULES = [
+  'config',
+  'tracks',
+  'state',
+  'track',
+  'cars',
+  'rivals',
+  'physics',
+  'cup',
+  'elimination',
+  'songs',
+  'meter',
+  'cumbia',
+  'score',
+];
 
 test('las reglas solo importan otras reglas, nada de la pantalla ni del sonido', () => {
   for (const name of RULES)

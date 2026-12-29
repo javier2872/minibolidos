@@ -1,4 +1,4 @@
-import { STEP_TIME } from './score.js';
+import { STEP_TIME } from './meter.js';
 
 /* Instrumentos hechos con sonidos de coche, sintetizados y afinados con la música */
 const hz = note => 440 * 2 ** ((note - 69) / 12);
