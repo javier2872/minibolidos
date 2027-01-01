@@ -1,10 +1,11 @@
 import { audio, beep, carSounds, playSound, startAudio } from './audio.js';
 import { STEP } from './config.js';
+import { playDemo } from './demo.js';
 import { humanControl, input, lightPads } from './input.js';
 import { buildCarButtons, buildTrackButtons, finish, goBack, goHome, pause, showOptions } from './menu.js';
 import { playMusic } from './music.js';
 import { tick } from './physics.js';
-import { addPickup } from './pickups.js';
+import { addPickup, addPoints } from './pickups.js';
 import { render, resize } from './render.js';
 import { game } from './state.js';
 
@@ -45,6 +46,7 @@ function frame(now) {
     acc -= STEP;
   }
   render(dt);
+  playDemo();
   carSounds();
   playMusic(audio);
   requestAnimationFrame(frame);
@@ -53,6 +55,7 @@ game.control = humanControl;
 game.onFinish = finish;
 game.onBeep = beep;
 game.onSound = playSound;
+game.onPoints = addPoints;
 game.onPick = (type, car) => {
   addPickup(type, car);
   if (car.human) playSound(type);

@@ -6,6 +6,7 @@ import { drawNight } from './night.js';
 import { waiting } from './physics.js';
 import { drawBoost, drawPickups, drawWrench } from './pickups.js';
 import { drawPodium } from './podium.js';
+import { runPoints, written } from './points.js';
 import { blob, paintTrack, star, strokeRoad } from './scenery.js';
 import { drawFlag, drawLights, drawLineFlags } from './signals.js';
 import { game } from './state.js';
@@ -252,7 +253,7 @@ export function follow(dt) {
     ty = me.y + me.vy * 0.28;
   cam.x += (tx - cam.x) * step;
   cam.y += (ty - cam.y) * step;
-  const cy = vh * (game.state === 'menu' ? 0.2 : portrait ? 0.42 : 0.5);
+  const cy = game.state === 'menu' ? Math.max(42, $('panel').getBoundingClientRect().top / 2 - 28) : vh * (portrait ? 0.42 : 0.5); // en el menú, en el hueco de encima del panel
   return { zoom, x: vw / 2 - cam.x * zoom, y: cy - cam.y * zoom };
 }
 /* Se pinta una vez, la primera que se ve */
@@ -360,7 +361,7 @@ function drawHud() {
   $('keys').hidden = !game.cup && !game.run;
   // al cruzar la meta, las llaves de la pista ya están sumadas en el campeonato
   if (game.cup) setText('keys', `Llaves ${game.cup.keys + (game.state === 'race' ? game.track.me.keys : 0)}`);
-  if (game.run) setText('keys', `Circuito ${game.run.order.indexOf(game.trackId) + 1}/${TRACKS.length}`);
+  if (game.run) setText('keys', `Circuito ${game.run.order.indexOf(game.trackId) + 1}/${TRACKS.length}\n${written(runPoints())} pt`);
   setText('msg', game.track.me.done ? '¡Meta!' : game.count <= 0 && game.clock < 0.8 ? '¡Ya!' : '');
 }
 export function lookAtMe() {

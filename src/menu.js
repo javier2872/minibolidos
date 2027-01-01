@@ -6,17 +6,19 @@ import { $ } from './dom.js';
 import { bestRun, loadRun, newRun, passRound, saveRun } from './elimination.js';
 import { clearInput } from './input.js';
 import { musicOn, toggleMusic } from './music.js';
+import { addPoints, bestPoints, written } from './points.js';
 import { carShape, fmt, lookAtMe } from './render.js';
 import { game, saved, store } from './state.js';
 import { sampleTrack } from './track.js';
 import { TRACKS } from './tracks.js';
 
 /* Qué partes del panel se ven en cada pantalla */
-const PARTS = ['tracks', 'cars', 'stats', 'modes', 'levels', 'table', 'shop', 'shopNews', 'prefs', 'restart', 'leave'];
+const PARTS = ['tracks', 'cars', 'stats', 'modes', 'levels', 'table', 'points', 'shop', 'shopNews', 'prefs', 'restart', 'leave'];
 const SCREENS = {
   home: ['modes', 'levels', 'prefs'],
   saved: ['modes', 'restart', 'prefs'],
   result: ['leave'],
+  points: ['points', 'leave'],
   single: ['tracks', 'modes', 'levels', 'prefs'],
   pick: ['cars', 'stats', 'leave'],
   table: ['table', 'leave'],
@@ -93,12 +95,12 @@ const beginRun = () => {
 function homeRun() {
   const old = loadRun(),
     best = bestRun(),
-    record = best ? ` Tu récord: ${best} de ${TRACKS.length}.` : '';
+    record = best ? ` Tu récord: ${best} de ${TRACKS.length} y ${written(bestPoints())} puntos.` : '';
   if (old)
     showMenu(
       'saved',
       'Minibólidos',
-      `Tienes una eliminación a medias en nivel ${levelName(old.level)}.${record}`,
+      `Tienes una eliminación a medias en nivel ${levelName(old.level)}, con ${written(old.points)} puntos.${record}`,
       `Seguir: circuito ${old.round + 1} de ${TRACKS.length}`,
       () => {
         game.run = old;
@@ -109,7 +111,7 @@ function homeRun() {
     showMenu(
       'home',
       'Minibólidos',
-      `Solo pasa quien queda primero, y cada circuito trae un obstáculo más; el primero va limpio.${record}`,
+      `Solo pasa el primero, y cada circuito trae un obstáculo más. Puntúas por ganar, ir en cabeza y no salirte.${record}`,
       'Empezar eliminación',
       () => pickCar('Empezar eliminación', beginRun),
     );
@@ -158,7 +160,8 @@ export function finish() {
     order = ranking();
   if (game.bestLap < old) store.set(lapKey(), game.bestLap);
   if (game.cup) award(order);
-  const passed = game.run !== null && passRound(pos);
+  const points = game.run && addPoints(pos === 1),
+    passed = game.run !== null && passRound(pos);
   game.track.me.human = false;
   clearInput();
   game.state = 'over';
@@ -169,7 +172,7 @@ export function finish() {
   setTimeout(() => {
     jingle(scene);
     if (game.cup) showCup(pos, times);
-    else if (game.run) showRun(pos, passed);
+    else if (game.run) showRun(pos, passed, points);
     else showResult(pos, times);
     setScene(scene);
   }, 1900); // lo que se ve la bandera de cuadros
@@ -178,30 +181,31 @@ const headline = pos => (pos === 1 ? '¡Ganaste!' : `Has quedado ${pos}º`);
 function showResult(pos, times) {
   showMenu('result', headline(pos), `Tiempo ${fmt(game.track.me.done)}. ${times}`, 'Otra carrera', startRace);
 }
-function showRun(pos, passed) {
+/* Puntos de la carrera, uno a uno, y el total de la eliminación */
+function listPoints({ list, record }) {
+  const rows = list.map(([what, points]) => `<li>${what}<b>+${written(points)}</b></li>`);
+  rows.push(`<li>Total${record ? ': ¡récord!' : ''}<b>${written(game.run.points)} pt</b></li>`);
+  $('points').innerHTML = rows.join('');
+}
+function showRun(pos, passed, points) {
   const done = game.run.round,
-    total = TRACKS.length;
+    total = TRACKS.length,
+    level = `Dificultad ${levelName(game.run.level)}: puntos\u00a0×${String(LEVELS[game.run.level].points).replace('.', ',')}.`;
+  listPoints(points);
   if (!passed)
     showMenu(
-      'result',
+      'points',
       'Eliminado',
-      `Has quedado ${pos}º y solo pasa el primero. Circuitos superados: ${done}. Tu récord: ${bestRun()} de ${total}.`,
+      `Has quedado ${pos}º y solo pasa el primero. Superados: ${done} de ${total}. ${level}`,
       'Empezar de nuevo',
       beginRun,
     );
-  else if (done === total)
-    showMenu(
-      'result',
-      '¡Invicto!',
-      `Has ganado en los ${total} circuitos en nivel ${levelName(game.run.level)}.`,
-      'Empezar otra',
-      beginRun,
-    );
+  else if (done === total) showMenu('points', '¡Invicto!', `Has ganado en los ${total} circuitos. ${level}`, 'Empezar otra', beginRun);
   else
     showMenu(
-      'result',
+      'points',
       '¡Pasas!',
-      `Circuitos superados: ${done} de ${total}. El siguiente, ${TRACKS[game.run.order[done]].name}, trae ${done === 1 ? 'un obstáculo' : `${done} obstáculos`}.`,
+      `Llevas ${done} de ${total}. ${TRACKS[game.run.order[done]].name} trae ${done === 1 ? 'un obstáculo' : `${done} obstáculos`}. ${level}`,
       'Siguiente circuito',
       startRace,
     );

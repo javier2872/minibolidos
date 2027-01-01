@@ -1,6 +1,7 @@
 import { CARS, COLORS, EVEN, KEYS_ON_TRACK, NO_UPGRADES, PHYS, THEMES } from './config.js';
 import { carOf, garageOf, rules, standings } from './cup.js';
 import { rounds } from './elimination.js';
+import { newTally } from './points.js';
 import { game } from './state.js';
 import { OBSTACLES, addObstacles, itemAt, makeCover, makeItems, makeJump, moveKey, pointAt, sampleTrack } from './track.js';
 import { TRACKS } from './tracks.js';
@@ -94,6 +95,7 @@ export function resetRace() {
   game.clock = 0;
   game.lapStart = 0;
   game.bestLap = Infinity;
+  game.tally = newTally();
 }
 export const ranking = () => [...game.track.cars].sort((a, b) => (a.done || Infinity) - (b.done || Infinity) || b.prog - a.prog);
 export const place = () => 1 + ranking().indexOf(game.track.me);

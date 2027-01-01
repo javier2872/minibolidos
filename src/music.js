@@ -4,7 +4,7 @@ import { makeSequencer } from './score.js';
 import { game, store } from './state.js';
 
 const AHEAD = 0.3,
-  VOLUME = { menu: 0.5, race: 0.34 }; // segundos que se dejan preparados y volumen; en carrera deja sitio al motor
+  VOLUME = { menu: 0.5, race: 0.44 }; // segundos que se dejan preparados y volumen; en carrera deja sitio al motor
 export let musicOn = store.get('music') !== 'no';
 let band = null,
   level = null,

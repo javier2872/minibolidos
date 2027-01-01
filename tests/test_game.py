@@ -224,7 +224,7 @@ def test_hud(page):
         page.evaluate(f"store.set('run','');mode=2;goHome();$('go').click();$('go').click();run.round=18;run.order=TRACKS.map((_,i)=>i);startRace();{ALL_DONE}")
         page.evaluate(f"if(!{who})track.me.done=80;finish()")
         page.wait_for_timeout(300)
-        check(f'al {pos} el último circuito sigue siendo el 19 de 19', page.evaluate(HUD_KEYS) == 'Circuito 19/19', page.evaluate(HUD_KEYS))
+        check(f'al {pos} el último circuito sigue siendo el 19 de 19', page.evaluate(HUD_KEYS).split('\n')[0] == 'Circuito 19/19', page.evaluate(HUD_KEYS))
         page.wait_for_timeout(2000)
     page.evaluate("store.set('run','');store.set('cup','');store.set('bestrun',0);mode=0;goHome();startRace();count=0")
     page.tap('#pause')
@@ -302,10 +302,12 @@ def test_elimination(page):
     page.tap('#modes button:nth-child(3)')
     begin(page)
     check('eliminación: empieza sin ningún obstáculo', page.evaluate("run.round===0&&state==='race'&&track.items.every(i=>i.type==='star')&&track.cones.length===0"))
-    page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
+    page.evaluate("count=0;clock=60;tally={lead:2,clean:1,dirty:false};track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
     page.wait_for_timeout(2300)
     check('primero: pasa y se guarda', page.inner_text('#title') == '¡Pasas!' and page.evaluate('loadRun().round===1'))
+    check('  puntos: el desglose y el total', page.locator('#points li').count() == 4 and page.evaluate('run.points>0&&loadRun().points===run.points'), page.inner_text('#points'))
     check('  textos dentro de sus cajas', page.evaluate(FITS))
+    shot(page, 'puntos')
     page.tap('#go')
     check('  segundo circuito: un obstáculo', page.evaluate("track.items.filter(i=>i.type!=='star').length===1"))
     page.evaluate("count=0;clock=60;track.cars.forEach(c=>{c.done=c.who===2?50:60+c.who});finish()")
@@ -404,6 +406,30 @@ PRIZE = """([type,who])=>{seed(3);loadTrack(0);startRace();count=0;clock=20;paus
   if(type)game.onPick(type,c);render(.35);const g=$('view').getContext('2d'),d=g.getImageData(innerWidth*z*.2,innerHeight*z*.2,innerWidth*z*.6,innerHeight*z*.35).data;let n=0;for(let i=0;i<d.length;i+=4)if(type==='wrench'?d[i]===53&&d[i+1]===197&&d[i+2]===240:d[i]===255&&d[i+1]===201&&d[i+2]===23)n++;paused=true;return n}"""
 
 
+PADS = """()=>['#steer .l','#steer .r','#gas','#brake'].filter(q=>document.querySelector(q).classList.contains('on')).length"""
+
+
+def test_demo(page):
+    """En la pantalla principal, los mandos pequeños se encienden solos encima del panel"""
+    page.evaluate('paused=false;mode=0;goHome()')
+    page.wait_for_timeout(600)
+    box, panel = page.locator('#pads').bounding_box(), page.locator('#panel').bounding_box()
+    check('menú: mandos de muestra encima del panel', box['y'] >= 0 and box['y'] + box['height'] <= panel['y'], [box, panel['y']])
+    check('  se encienden solos y no se pueden tocar', page.evaluate(PADS) > 0 and page.evaluate("getComputedStyle($('gas')).pointerEvents==='none'"))
+    shot(page, 'mandos')
+    page.tap('#go')
+    check('  al elegir coche no estorban', not page.is_visible('#pads'))
+    page.tap('#go')
+    page.wait_for_timeout(200)
+    check('  en la carrera, los de siempre y sueltos', page.evaluate("!$('pads').classList.contains('demo')&&!$('pads').hidden") and page.evaluate(PADS) == 0)
+    page.set_viewport_size({'width': 760, 'height': 360})
+    page.evaluate('goHome()')
+    page.wait_for_timeout(300)
+    check('  sin sitio, no salen', not page.is_visible('#pads'))
+    page.set_viewport_size({'width': 390, 'height': 760})
+    page.wait_for_timeout(500)  # a que el lienzo vuelva a su tamaño
+
+
 def test_pickups(page):
     none, turbo, key = (page.evaluate(PRIZE, [t, 0]) for t in (None, 'star', 'wrench'))
     shot(page, 'llave')
@@ -419,15 +445,20 @@ def test_effects(page):
     check('  sin coche ni helicóptero, silencio', page.evaluate(RENDER, 'nada') < .001)
     mix = {k: max(page.evaluate(MIX, [k, i]) for i in (0, 3, 12, 15)) for k in ['bump', 'drop', 'crash', 'fall', 'go', 'lastLap', 'star', 'wrench']}
     check('  un golpe con la música y el motor no cruje', all(p < 1 for p in mix.values()), mix)
+    under = {k: page.evaluate(ENGINE, k) for k in (0, 3, 17)}
+    check('el motor deja oír la música: al menos 6 dB por debajo', all(v > 6 for v in under.values()), under)
     check('las reglas piden los sonidos por el aviso que les da main', page.evaluate('game.onSound===playSound'))
 
 
 # Los temas suenan igual de fuerte: nivel de su parte completa, sin los graves que un móvil no da
 LOUDNESS = """async id=>{const {makeBand}=await import('./band.js'),from=themeOf(id).cumbia?18:barsOf(id)-20,c=new OfflineAudioContext(1,44100*7,44100),f=c.createBiquadFilter();f.type='highpass';f.frequency.value=350;f.connect(c.destination);const b=makeBand(c,f);
   for(let s=0;s<56;s++)for(const e of notesAt(s+from*16,id))b[e.on](e,.05+s*STEP_TIME);const d=(await c.startRendering()).getChannelData(0);return +(10*Math.log10(d.reduce((m,v)=>m+v*v,0)/d.length)).toFixed(1)}"""
+# Cuánto más bajo suena el motor que la música, en decibelios, con los volúmenes del juego y sin los graves que un móvil no da
+ENGINE = """async id=>{const {makeBand}=await import('./band.js'),{makeEffects}=await import('./effects.js');const loud=async(v,fill)=>{const c=new OfflineAudioContext(1,44100*6,44100),f=c.createBiquadFilter(),g=c.createGain();f.type='highpass';f.frequency.value=350;g.gain.value=v;g.connect(f).connect(c.destination);fill(c,g);const d=(await c.startRendering()).getChannelData(0).slice(22050);return 10*Math.log10(d.reduce((m,x)=>m+x*x,0)/d.length)};
+  const from=themeOf(id).cumbia?18:barsOf(id)-20,music=await loud(.44,(c,g)=>{const b=makeBand(c,g);for(let s=0;s<50;s++)for(const e of notesAt(s+from*16,id))b[e.on](e,.05+s*STEP_TIME)}),motor=await loud(.9,(c,g)=>makeEffects(c,g).motor({speed:380,gas:true,on:true}));return +(music-motor).toFixed(1)}"""
 # Lo peor que puede coincidir: música, motor, derrape y un golpe, con los volúmenes del juego
 MIX = """async ([kind,id])=>{const {makeEffects}=await import('./effects.js'),{makeBand}=await import('./band.js'),c=new OfflineAudioContext(2,44100*3,44100),at=v=>{const n=c.createGain();n.gain.value=v;n.connect(c.destination);return n};
-  const e=makeEffects(c,at(.9)),b=makeBand(c,at(.34));for(let s=0;s<20;s++)for(const n of notesAt(s+18*16,id))b[n.on](n,.05+s*STEP_TIME);
+  const e=makeEffects(c,at(.9)),b=makeBand(c,at(.44));for(let s=0;s<20;s++)for(const n of notesAt(s+18*16,id))b[n.on](n,.05+s*STEP_TIME);
   e.motor({speed:300,gas:true,on:true});e.play.skid(.9);e.play[kind](1);const d=(await c.startRendering()).getChannelData(0);return +d.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(2)}"""
 
 
@@ -632,6 +663,7 @@ def main():
         test_elimination(page)
         test_music(page)
         test_signals(page)
+        test_demo(page)
         test_pickups(page)
         test_effects(page)
         test_covers_and_night(page)

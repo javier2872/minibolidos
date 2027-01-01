@@ -1,5 +1,6 @@
 import { CONE, CRASH, EDGE, HALF, JUMP, LAPS, PHYS, RADIUS, mod } from './config.js';
 import { aiControl, slipUp } from './rivals.js';
+import { countLap, spoilLap, watchRoad } from './points.js';
 import { game } from './state.js';
 import { moveKey, sameLevel } from './track.js';
 
@@ -105,7 +106,9 @@ function crash(car, fall) {
     dist: 0,
     safe: CRASH.drop + 1.5,
   });
-  if (car.human) game.onSound(fall ? 'fall' : 'crash');
+  if (!car.human) return;
+  game.onSound(fall ? 'fall' : 'crash');
+  spoilLap();
 }
 function rescue(car, dt) {
   if (!car.wreck) return;
@@ -125,6 +128,7 @@ function moveCar(car, dt) {
   else driveCar(car, car.human ? game.control() : aiControl(car), dt);
   dragCone(car, dt);
   locate(car);
+  if (car.human) watchRoad(car);
   if (!waiting(car) && car.air <= 0) {
     checkJumps(car, dt);
     touchItems(car);
@@ -245,6 +249,7 @@ function countLaps(car) {
   if (car.done || car.prog < (car.laps + 1) * game.track.pts.length) return;
   car.laps++;
   if (car.human) {
+    countLap(car);
     game.bestLap = Math.min(game.bestLap, game.clock - game.lapStart);
     game.lapStart = game.clock;
     if (car.laps === LAPS - 1) game.onSound('lastLap');

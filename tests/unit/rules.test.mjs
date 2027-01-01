@@ -13,6 +13,7 @@ const RULES = [
   'physics',
   'cup',
   'elimination',
+  'points',
   'songs',
   'meter',
   'cumbia',

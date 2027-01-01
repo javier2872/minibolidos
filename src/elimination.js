@@ -9,7 +9,7 @@ export function newRun() {
   const order = TRACKS.map((_, id) => ({ id, at: id + 4 * Math.random() }))
     .sort((a, b) => a.at - b.at)
     .map(e => e.id);
-  return { order, round: 0, level: game.level, car: game.car };
+  return { order, round: 0, level: game.level, car: game.car, points: 0 };
 }
 export const rounds = () => game.run.round;
 export const bestRun = () => saved('bestrun', TRACKS.length, 0);
@@ -19,13 +19,14 @@ function validRun(r) {
     listOf(r?.order, TRACKS.length, TRACKS.length - 1) &&
     listOf([r.round], 1, TRACKS.length - 1) &&
     listOf([r.level], 1, LEVELS.length - 1) &&
+    listOf([r.points ?? 0], 1, 1e7) &&
     validCar(r)
   );
 }
 export function loadRun() {
   try {
     const r = JSON.parse(store.get('run') || 'null');
-    return validRun(r) ? r : null;
+    return validRun(r) ? { points: 0, ...r } : null; // las de antes no tenían puntos
   } catch {
     return null;
   } // guardado dañado: se empieza de cero

@@ -7,6 +7,7 @@ const SUN = '#ffc917',
   ORANGE = '#ff7a1a',
   SKY = '#35c5f0',
   LONG = 0.95, // segundos que dura
+  LONGER = 1.7, // los puntos, algo más: hay que leerlos
   COLORS = { star: [SUN, ORANGE, '#fff'], wrench: [SKY, '#fff', SUN] },
   BITS = 12;
 let shown = [];
@@ -53,6 +54,26 @@ function sign(g, text, spot, color) {
   label(g, text, [spot[0] + 2.5, spot[1] + 2.5, spot[2]], INK);
   label(g, text, spot, color);
 }
+/* Puntos de la eliminación, uno debajo de otro si llegan a la vez */
+export function addPoints(what, points) {
+  const row = shown.filter(p => p.type === 'points' && p.t < 0.4).length;
+  shown.push({
+    type: 'points',
+    car: game.track.me,
+    x: 0,
+    y: 0,
+    t: 0,
+    bits: null,
+    loop: game.track,
+    text: points ? `${what} +${points}` : what,
+    row,
+    good: points > 0,
+  });
+}
+function drawPoints(g, { car, t, text, row, good }) {
+  const scale = Math.min(1, t / 0.12) * Math.min(1, (LONGER - t) / 0.2);
+  at(g, { x: car.x, y: car.y + 62 + 38 * row, scale }, () => sign(g, text, [0, 0, 38], good ? '#fff' : '#ff6a5a'));
+}
 /* Sube desde tu coche, se queda un momento y se encoge */
 function drawPrize(g, { type, car, t }) {
   const up = 1 - (1 - Math.min(1, t / 0.3)) ** 3,
@@ -68,12 +89,16 @@ function drawPrize(g, { type, car, t }) {
 }
 /* calm: sin ondas ni bloques, para quien pide menos movimiento */
 export function drawPickups(g, dt, calm) {
-  shown = shown.filter(p => p.t < LONG && p.loop === game.track);
+  shown = shown.filter(p => p.t < (p.type === 'points' ? LONGER : LONG) && p.loop === game.track);
   for (const p of shown) {
     p.t += game.paused ? 0 : dt;
-    if (!calm) drawBurst(g, p);
-    if (p.car.human && p.t < LONG) drawPrize(g, p);
+    if (p.type === 'points') drawPoints(g, p);
+    else drawPick(g, p, calm);
   }
+}
+function drawPick(g, p, calm) {
+  if (!calm) drawBurst(g, p);
+  if (p.car.human && p.t < LONG) drawPrize(g, p);
 }
 /* El turbo en marcha, en el sitio del coche y antes que él: estela del color del coche, rayas de velocidad y llama */
 export function drawBoost(g, color) {

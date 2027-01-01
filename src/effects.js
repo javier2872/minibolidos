@@ -34,7 +34,7 @@ function makeMotor(ctx, tools, { press, hiss }) {
   return ({ speed, gas, on }) => {
     const t = ctx.currentTime,
       pitch = pitchOf(speed, gas),
-      loudness = gas ? 0.2 : 0.11;
+      loudness = gas ? 0.08 : 0.045;
     motor.turn((f, k) => f.setTargetAtTime(pitch * k, t, 0.035));
     motor.tone.frequency.setTargetAtTime(gas ? 1500 + 9 * pitch : 750 + 3 * pitch, t, 0.06);
     vol.gain.setTargetAtTime(on ? loudness : 0, t, 0.05);

@@ -16,14 +16,15 @@ function steerAt(e) {
   input.x = e.clientX < r.left + r.width / 2 ? -1 : 1;
   lightPads();
 }
-export function lightPads() {
+/* Enciende los botones pulsados; en la demostración, los que pulsaría el coche */
+export function lightPads(from = input) {
   $('steer')
     .querySelector('.l')
-    .classList.toggle('on', input.x < 0);
+    .classList.toggle('on', from.x < 0);
   $('steer')
     .querySelector('.r')
-    .classList.toggle('on', input.x > 0);
-  for (const k of ['gas', 'brake']) $(k).classList.toggle('on', input[k]);
+    .classList.toggle('on', from.x > 0);
+  for (const k of ['gas', 'brake']) $(k).classList.toggle('on', from[k]);
 }
 function hold(el, down, up) {
   let id = null;
