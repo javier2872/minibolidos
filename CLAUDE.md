@@ -64,7 +64,7 @@
 - El coche de perfil (`sidecar`) es un prototipo de carreras de color liso, igual para todos. La franja de cuadros va en los bajos: en la puerta parecía un taxi. Su capó no puede cambiar de altura sin mover la derrota, porque el piloto se apoya en él.
 - La dificultad solo cambia a los rivales: tu coche corre siempre a su ritmo.
 - Escenas del final (`sceneFor` en `podium`): podio si se queda entre los tres primeros; el último llora con los otros tres celebrando detrás; el eliminado segundo o tercero llora solo, porque no puede estar a la vez en el podio.
-- El sello de FAILED marca la puerta del coche del que pierde. La goma está en la base, así que la apoya de frente: entra enseñándola (letras al revés), gira y aprieta. La marca va con fondo claro para leerse en los cuatro colores. Golpea en `STAMP_HIT` (`config`), que usan el dibujo y el sonido. Con «reducir movimiento» se ve una imagen fija con la marca puesta.
+- El sello de FAILED es solo para el eliminado (`scene.stamped`); en carrera suelta y campeonato, el último llora sin sello, sin golpe y sin temblor. Marca la puerta del coche. La goma está en la base, así que la apoya de frente: entra enseñándola (letras al revés), gira y aprieta. La marca va con fondo claro para leerse en los cuatro colores. Golpea en `STAMP_HIT` (`config`), que usan el dibujo y el sonido. Con «reducir movimiento» se ve una imagen fija con la marca puesta.
 
 ## Pendiente
 
@@ -96,3 +96,4 @@
 - 2027-01-01: botón en el taller para deshacer las mejoras recién compradas.
 - 2027-01-01: la eliminación resta puntos por salirse y por el helicóptero; el tutorial del menú pisa el gas de una vez, enseña el freno y dice cada acción.
 - 2027-01-01: recuadro de «Tutorial» entre los mandos del menú y circuito al azar en carrera suelta.
+- 2027-01-01: el sello de FAILED sale solo en la eliminación.

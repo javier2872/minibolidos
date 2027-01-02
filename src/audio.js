@@ -67,11 +67,12 @@ function thud(delay) {
   o.start(t);
   o.stop(t + 0.35);
 }
-/* Fanfarria en el podio, más larga si se gana; si se pierde, el golpe del sello y un lamento */
-export function jingle({ pos, lost }) {
+/* Fanfarria en el podio, más larga si se gana; si se pierde, un lamento; si te eliminan, antes cae el sello */
+export function jingle({ pos, lost, stamped }) {
   if (lost) {
-    thud(STAMP_HIT);
-    [392, 370, 349, 330].forEach((f, i) => beep(f, 0.4, STAMP_HIT + 0.45 + i * 0.32));
+    const from = stamped ? STAMP_HIT + 0.45 : 0.45;
+    if (stamped) thud(STAMP_HIT);
+    [392, 370, 349, 330].forEach((f, i) => beep(f, 0.4, from + i * 0.32));
     return;
   }
   (pos === 1 ? [523, 659, 784, 1047, 784, 1047] : [523, 659, 784]).forEach((f, i) => beep(f, 0.18, i * 0.14));

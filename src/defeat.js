@@ -67,16 +67,16 @@ function helmet(g, color) {
   rect(g, [-5, -16, 7, 30], '#fff');
 }
 /* Cuánto baja la carrocería: por los puñetazos y por el sello */
-export function carSink(t) {
+export function carSink(t, stamped) {
   const { hit } = punch(t);
-  return hit * 3.2 * Math.cos((1 - hit) * 9) + squash(t);
+  return hit * 3.2 * Math.cos((1 - hit) * 9) + (stamped ? squash(t) : 0);
 }
 /* El origen, en el suelo bajo el morro. El brazo que golpea va por detrás de la cabeza, para no tapar la cara */
-export function drawBeaten(g, t, who) {
+export function drawBeaten(g, t, who, stamped) {
   const look = LOOKS[who],
     mood = punch(t),
     { up, hit, sob } = mood,
-    sink = carSink(t),
+    sink = carSink(t, stamped),
     lift = sink * 0.5 - sob * 3 - up * 2,
     shoulder = [-50, -112 + lift];
   drawSideCar(g, who, sink);

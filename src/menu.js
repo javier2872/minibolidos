@@ -179,8 +179,9 @@ export function finish() {
   game.state = 'over';
   const record = game.bestLap < old ? 'Es tu nuevo récord.' : `Tu récord es ${fmt(old)}.`,
     times = `Mejor vuelta ${fmt(game.bestLap)}. ${record}`;
-  const lost = pos > 3 || (game.run !== null && !passed),
-    scene = { pos, lost, car: game.track.me.car, order: order.map(c => c.car), t: 0 };
+  const stamped = game.run !== null && !passed, // el sello de FAILED es solo para el eliminado
+    lost = pos > 3 || stamped,
+    scene = { pos, lost, stamped, car: game.track.me.car, order: order.map(c => c.car), t: 0 };
   setTimeout(() => {
     jingle(scene);
     if (game.cup) showCup(pos, times);

@@ -67,11 +67,11 @@ function podiumScene(g, box, { order, t }) {
   drawWinners(g, FRONT_STAGE, order, t);
   drawConfetti(g, box, t);
 }
-/* Tu piloto, tu coche y el sello, que cae sobre la carrocería y se mueve con ella */
+/* Tu piloto y tu coche; si te han eliminado, también el sello, que cae sobre la carrocería y se mueve con ella */
 const NEAR = 0.78;
-function beaten(g, { t, car }) {
-  at(g, { x: 302, y: 440, scale: NEAR }, () => drawBeaten(g, t, car));
-  drawStamp(g, { x: 130, y: 385 + carSink(t) * NEAR, turn: -0.07 }, t);
+function beaten(g, { t, car, stamped }) {
+  at(g, { x: 302, y: 440, scale: NEAR }, () => drawBeaten(g, t, car, stamped));
+  if (stamped) drawStamp(g, { x: 130, y: 385 + carSink(t, stamped) * NEAR, turn: -0.07 }, t);
 }
 /* El último: llora mientras los otros tres lo celebran detrás */
 function lastScene(g, box, scene) {
@@ -106,7 +106,7 @@ export function sceneFor({ garage, pos, lost }) {
 export function drawPodium(g, { w, h, notch }, scene) {
   const { draw, width, top, bottom } = SCENES[sceneFor(scene)],
     scale = Math.max(0.05, Math.min(w / width, (h - notch) / (bottom - top))),
-    push = scene.lost ? shake(scene.t) : { x: 0, y: 0 };
+    push = scene.stamped ? shake(scene.t) : { x: 0, y: 0 };
   // 10 de más por cada lado: el temblor no enseña el borde
   const box = { left: MID - w / 2 / scale - 10, right: MID + w / 2 / scale + 10, top: bottom - h / scale - 10, bottom: bottom + 10 };
   g.save();
