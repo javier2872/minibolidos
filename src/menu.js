@@ -1,7 +1,7 @@
 import { carSounds, jingle, soundOn, toggleSound } from './audio.js';
 import { loadTrack, place, ranking, resetRace } from './cars.js';
 import { CARS, COLORS, COSTS, CUP_RACES, H, KEYS_BONUS, LAPS, LEVELS, MODES, START, THEMES, UPGRADES, W } from './config.js';
-import { award, carOf, loadCup, newCup, saveCup, standings, upgrade } from './cup.js';
+import { award, carOf, loadCup, newCup, refund, saveCup, standings, undoUpgrades, upgrade } from './cup.js';
 import { $ } from './dom.js';
 import { bestRun, loadRun, newRun, passRound, saveRun } from './elimination.js';
 import { clearInput } from './input.js';
@@ -13,7 +13,7 @@ import { sampleTrack } from './track.js';
 import { TRACKS } from './tracks.js';
 
 /* Qué partes del panel se ven en cada pantalla */
-const PARTS = ['tracks', 'cars', 'stats', 'modes', 'levels', 'table', 'points', 'shop', 'shopNews', 'prefs', 'restart', 'leave'];
+const PARTS = ['tracks', 'cars', 'stats', 'modes', 'levels', 'table', 'points', 'shop', 'undo', 'shopNews', 'prefs', 'restart', 'leave'];
 const SCREENS = {
   home: ['modes', 'levels', 'prefs'],
   saved: ['modes', 'restart', 'prefs'],
@@ -22,7 +22,7 @@ const SCREENS = {
   single: ['tracks', 'modes', 'levels', 'prefs'],
   pick: ['cars', 'stats', 'leave'],
   table: ['table', 'leave'],
-  shop: ['shop', 'shopNews', 'leave'],
+  shop: ['shop', 'undo', 'shopNews', 'leave'],
   pauseSingle: ['tracks', 'leave', 'prefs'],
   pause: ['leave', 'prefs'],
 };
@@ -258,6 +258,9 @@ export function showShop() {
     `Correr en ${TRACKS[game.cup.order[game.cup.race]].name}`,
     startRace,
   );
+  const back = refund(game.cup);
+  $('undo').hidden = back === 0;
+  $('undo').querySelector('button').textContent = `Deshacer mejoras: +${back} llaves`;
 }
 function buy(i) {
   if (upgrade(i)) showShop();
@@ -344,6 +347,11 @@ segment(
 );
 $('quit').addEventListener('click', goHome);
 $('go').addEventListener('click', () => onGo());
+$('undo').addEventListener('click', e => {
+  if (!buttonOf(e)) return;
+  undoUpgrades();
+  showShop();
+});
 $('shop').addEventListener('click', e => {
   const b = buttonOf(e);
   if (b) buy(Number(b.dataset.i));

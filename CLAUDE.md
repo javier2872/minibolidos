@@ -40,6 +40,7 @@
 - Los agujeros van en el exterior de las curvas y los rivales deben poder esquivarlos; lo comprueban las pruebas.
 
 - Llaves: las coge cualquiera (`car.keys`); los rivales se desvían a por la que tengan delante y cobran por puesto como tú. Compran solos al acabar cada carrera (`spend` en `cup`): lo menos mejorado y, a igualdad, el punto flojo de su coche. Esas compras sustituyen a la mejora automática por carrera; `CUP_PACE` está ajustado para que su ritmo sea como antes. A los campeonatos guardados sin `rivals` se les calcula lo que habrían ganado.
+- «Deshacer mejoras» del taller: devuelve solo lo comprado desde la última carrera (`bought` en el campeonato, que se guarda y se vacía en `award`). Solo sale si hay algo que deshacer, para no alargar la pantalla.
 - Música: un tema de trance progresivo por circuito (`SONGS`, en el orden de `TRACKS`) y otro para el menú, sintetizados en directo; sin archivos de audio. 14 son propios y 5 adaptan clásicos de dominio público (Pachelbel, Vivaldi, Beethoven, Bach y Grieg); no se usan canciones con derechos. Todos van a 132 pulsos por minuto y el cambio espera al final del compás (`makeSequencer`), así que el ritmo no salta. En pausa suena apagada. Tiene su propio botón.
 - Cumbia selvática y psicocumbia con trance en cinco circuitos: El Nudo, Cala Coral, Medianoche, La Vaguada y Bahía Larga; en los de campo, agua o noche, para que sorprenda y no canse. Sus instrumentos no se montan hasta que suena la primera, porque cuestan el doble de procesador que los demás.
 - Efectos: sintetizados, sin archivos; solo suena lo que le pasa a tu coche. El motor lleva cuatro marchas (`pitchOf`) y necesita agudos: uno grave no se oye en el altavoz de un móvil. El motor va unos 10 dB por debajo de la música: tiene las mismas frecuencias y la tapaba. En carrera la música va algo más baja que en el menú y se aparta en los choques y en el aviso de última vuelta (`duck`).
@@ -91,3 +92,4 @@
 - 2026-12-29: cinco temas de cumbia selvática con guitarra, órgano, theremin y percusión; la gruta de Grieg pasa a El Cráter.
 - 2026-12-29: efectos y sonidos al coger el turbo y las llaves.
 - 2027-01-01: puntos en la eliminación, mandos de muestra en la pantalla principal y motor más bajo para que se oiga la música.
+- 2027-01-01: botón en el taller para deshacer las mejoras recién compradas.

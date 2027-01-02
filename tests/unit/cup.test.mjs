@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { loadTrack, makeTune } from '../../src/cars.js';
 import { CARS, COSTS, CUP_RACES, KEYS_BONUS, NO_UPGRADES, STEP, UPGRADES } from '../../src/config.js';
-import { award, carOf, garageOf, loadCup, newCup, standings, upgrade } from '../../src/cup.js';
+import { award, carOf, garageOf, loadCup, newCup, refund, standings, undoUpgrades, upgrade } from '../../src/cup.js';
 import { tick, touchItems } from '../../src/physics.js';
 import { game, store } from '../../src/state.js';
 import { TRACKS } from '../../src/tracks.js';
@@ -165,4 +165,43 @@ test('un campeonato guardado de antes, sin rivales, sigue valiendo y no los deja
   const cup = loadCup();
   assert.equal(cup.race, 5);
   for (const r of cup.rivals) assert.equal(value(r), 20);
+});
+
+test('deshacer devuelve lo que costó cada compra y no toca las mejoras de carreras anteriores', () => {
+  Object.assign(game.cup, { keys: 20, up: [1, 2, 0, 0, 0, 0] });
+  for (const i of [0, 0, 2]) assert.ok(upgrade(i));
+  assert.deepEqual([game.cup.up, game.cup.keys], [[3, 2, 1, 0, 0, 0], 20 - COSTS[1] - COSTS[2] - COSTS[0]]);
+  assert.equal(refund(game.cup), COSTS[1] + COSTS[2] + COSTS[0]);
+  undoUpgrades();
+  assert.deepEqual([game.cup.up, game.cup.keys, refund(game.cup)], [[1, 2, 0, 0, 0, 0], 20, 0]);
+  undoUpgrades();
+  assert.equal(game.cup.keys, 20, 'repetirlo no regala llaves');
+});
+
+test('una compra que no se puede pagar no entra en lo que se deshace', () => {
+  game.cup.keys = COSTS[0] - 1;
+  assert.equal(upgrade(0), false);
+  assert.equal(refund(game.cup), 0);
+});
+
+test('se puede deshacer tras cerrar y volver, pero no después de otra carrera', () => {
+  game.cup.keys = COSTS[0];
+  upgrade(3);
+  game.cup = loadCup();
+  assert.equal(refund(game.cup), COSTS[0]);
+  award(order([0, 1, 2, 3]));
+  assert.equal(refund(game.cup), 0);
+  undoUpgrades();
+  assert.equal(game.cup.up[3], 1);
+});
+
+test('un campeonato guardado antes de poder deshacer vale; uno con compras imposibles, no', () => {
+  const { bought, ...old } = { ...newCup(), up: [1, 0, 0, 0, 0, 0] };
+  assert.deepEqual(bought, []);
+  store.set('cup', JSON.stringify(old));
+  assert.deepEqual(loadCup().bought, []);
+  for (const bad of [[0, 0], [1], [9], 'todo']) {
+    store.set('cup', JSON.stringify({ ...old, bought: bad }));
+    assert.equal(loadCup(), null, JSON.stringify(bad));
+  }
 });
