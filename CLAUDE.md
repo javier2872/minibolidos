@@ -34,7 +34,8 @@
 
 - Eliminación: solo pasa el primero. El primer circuito va limpio (los obstáculos propios se quitan; quedan estrellas, saltos, puentes y túneles) y después hay tantos obstáculos como circuitos superados, mientras quepan: primero agua, barro y aceite; luego conos, tornados y agujeros (`EXTRAS` en `track`). Se guarda entre circuitos; salir en plena carrera es quedar eliminado.
 - Puntos de la eliminación (`PRIZES` en `points`): ganar, cada vuelta en cabeza, cada vuelta limpia, las tres limpias y los obstáculos si se gana; todo por la dificultad (`points` en `LEVELS`). Salirse o estrellarse estropea solo esa vuelta; el piano no cuenta. Cada salida resta (`out`) y no vuelve a restar hasta pisar la pista; si te lleva el helicóptero, su resta (`lift`) sustituye a la de esa salida. El total puede ser negativo. Lo que se pierde sale en letras rojas con borde claro, sin cartel: sin el borde no se leen en el desierto. Los puntos no cambian quién pasa: solo el primero.
-- Pantalla principal: la carrera de muestra enseña los mandos, que se encienden según conduce tu coche, con un letrero de lo que hace (`SAY` en `demo`). Ahí tu coche lleva su propio conductor (`teacherControl` en `rivals`), que pisa los pedales de una vez: `aiControl` toca el gas unas diez veces por segundo y casi nunca frena. Si encima del panel quedan menos de 92 px, no salen.
+- Pantalla principal: la carrera de muestra enseña los mandos, que se encienden según conduce tu coche, con un recuadro de «Tutorial» entre las flechas y los pedales que dice la acción, una cada vez (`lessonOf` en `demo`: frenar, girar o acelerar, por ese orden). Ahí tu coche lleva su propio conductor (`teacherControl` en `rivals`), que pisa los pedales de una vez: `aiControl` toca el gas unas diez veces por segundo y casi nunca frena. Si encima del panel quedan menos de 92 px, no salen.
+- «Al azar» en carrera suelta (`game.random`, casilla del dado): `startRace` sortea un circuito distinto del último y el marcador dice cuál ha tocado. No cambia el circuito elegido ni los otros modos.
 - Puentes: dos cosas solo se tocan si están cerca también a lo largo de la pista (`sameLevel`); así el puente y lo de abajo no se mezclan. Túneles y puentes se transparentan a los 1,5 s de estar debajo.
 - Noche: cada paisaje nocturno dice su oscuridad y, si las hay, cada cuánto van las farolas (`THEMES`, campo `night`).
 - Los agujeros van en el exterior de las curvas y los rivales deben poder esquivarlos; lo comprueban las pruebas.
@@ -94,3 +95,4 @@
 - 2027-01-01: puntos en la eliminación, mandos de muestra en la pantalla principal y motor más bajo para que se oiga la música.
 - 2027-01-01: botón en el taller para deshacer las mejoras recién compradas.
 - 2027-01-01: la eliminación resta puntos por salirse y por el helicóptero; el tutorial del menú pisa el gas de una vez, enseña el freno y dice cada acción.
+- 2027-01-01: recuadro de «Tutorial» entre los mandos del menú y circuito al azar en carrera suelta.

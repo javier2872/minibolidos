@@ -353,15 +353,21 @@ export function fmt(t) {
 function setText(id, s) {
   if ($(id).textContent !== s) $(id).textContent = s;
 }
+/* La línea de abajo del marcador, según el modo */
+function extraText() {
+  // al cruzar la meta, las llaves de la pista ya están sumadas en el campeonato
+  if (game.cup) return `Llaves ${game.cup.keys + (game.state === 'race' ? game.track.me.keys : 0)}`;
+  if (game.run) return `Circuito ${game.run.order.indexOf(game.trackId) + 1}/${TRACKS.length}\n${written(runPoints())} pt`;
+  return game.random ? TRACKS[game.trackId].name : ''; // al azar: dice cuál ha tocado
+}
 function drawHud() {
   const n = game.track.pts.length;
   setText('pos', place() + 'º');
   setText('lap', `Vuelta ${Math.max(1, Math.min(LAPS, Math.floor(game.track.me.prog / n) + 1))}/${LAPS}`);
   setText('time', fmt(game.track.me.done || game.clock));
-  $('keys').hidden = !game.cup && !game.run;
-  // al cruzar la meta, las llaves de la pista ya están sumadas en el campeonato
-  if (game.cup) setText('keys', `Llaves ${game.cup.keys + (game.state === 'race' ? game.track.me.keys : 0)}`);
-  if (game.run) setText('keys', `Circuito ${game.run.order.indexOf(game.trackId) + 1}/${TRACKS.length}\n${written(runPoints())} pt`);
+  const more = extraText();
+  $('keys').hidden = !more;
+  setText('keys', more);
   setText('msg', game.track.me.done ? '¡Meta!' : game.count <= 0 && game.clock < 0.8 ? '¡Ya!' : '');
 }
 export function lookAtMe() {

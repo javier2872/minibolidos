@@ -57,8 +57,14 @@ export function goHome() {
 }
 const levelName = l => LEVELS[l].name.toLowerCase();
 function homeSingle() {
-  showMenu('single', 'Minibólidos', `${LAPS} vueltas contra tres rivales. Desliza para ver los ${TRACKS.length} circuitos.`, 'Correr', () =>
-    pickCar('Correr', startRace),
+  showMenu(
+    'single',
+    'Minibólidos',
+    game.random
+      ? `${LAPS} vueltas contra tres rivales, en un circuito por sorpresa.`
+      : `${LAPS} vueltas contra tres rivales. Desliza para ver los ${TRACKS.length} circuitos.`,
+    'Correr',
+    () => pickCar('Correr', startRace),
   );
 }
 function homeCup() {
@@ -133,9 +139,15 @@ function showCar() {
   $('stats').innerHTML = UPGRADES.map(([what], i) => `<dt>${what}</dt><dd>${pips(base[i])}</dd>`).join('');
   [...$('cars').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === game.car)));
 }
+/* Un circuito al azar que no sea el que se acaba de correr */
+function anyTrack() {
+  const other = Math.floor(Math.random() * (TRACKS.length - 1));
+  return other < game.trackId ? other : other + 1;
+}
 export function startRace() {
   if (game.cup) loadTrack(game.cup.order[game.cup.race]);
   else if (game.run) loadTrack(game.run.order[game.run.round]);
+  else if (game.random) loadTrack(anyTrack());
   else resetRace();
   game.track.me.human = true;
   game.state = 'race';
@@ -286,15 +298,23 @@ export function goBack() {
   return true;
 }
 
+/* Un dado: el circuito lo elige el juego */
+const DICE =
+  '<rect x="9" y="9" width="44" height="44" rx="9" fill="#fff6dc"/>' +
+  [21, 31, 41].map(p => `<circle cx="${p}" cy="${p}" r="4.6" fill="#e3262e"/>`).join('') +
+  [21, 41].map(p => `<circle cx="${p}" cy="${62 - p}" r="4.6" fill="#e3262e"/>`).join('');
 export function buildTrackButtons() {
-  $('tracks').innerHTML = TRACKS.map(
-    (t, i) =>
-      `<button style="--c:${THEMES[t.theme].ground}" data-i="${i}" aria-pressed="${i === game.trackId}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${sampleTrack(
-        t.pts,
-      )
-        .map(p => p.x.toFixed() + ',' + p.y.toFixed())
-        .join(' ')}" fill="none" stroke="#1b1420" stroke-width="110" stroke-linejoin="round"/></svg>${t.name}</button>`,
-  ).join('');
+  const dice = `<button id="random" data-i="-1" aria-pressed="${game.random}"><svg viewBox="0 0 62 62" aria-hidden="true">${DICE}</svg>Al azar</button>`;
+  $('tracks').innerHTML =
+    dice +
+    TRACKS.map(
+      (t, i) =>
+        `<button style="--c:${THEMES[t.theme].ground}" data-i="${i}" aria-pressed="${i === game.trackId}"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${sampleTrack(
+          t.pts,
+        )
+          .map(p => p.x.toFixed() + ',' + p.y.toFixed())
+          .join(' ')}" fill="none" stroke="#1b1420" stroke-width="110" stroke-linejoin="round"/></svg>${t.name}</button>`,
+    ).join('');
 }
 export function buildCarButtons() {
   $('cars').innerHTML = CARS.map(({ name }, i) => {
@@ -307,12 +327,15 @@ export function buildCarButtons() {
 /* El botón que se ha tocado dentro de un grupo, o null */
 const buttonOf = e => /** @type {Element} */ (e.target).closest('button');
 function markTrack() {
-  [...$('tracks').children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === game.trackId)));
+  const on = game.random ? '-1' : String(game.trackId);
+  for (const b of $('tracks').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.i === on));
 }
 $('tracks').addEventListener('click', e => {
   const b = buttonOf(e);
   if (!b) return;
-  store.set('track', b.dataset.i);
+  game.random = b.dataset.i === '-1';
+  store.set('random', game.random ? '1' : '');
+  if (!game.random) store.set('track', b.dataset.i);
   goHome();
 });
 $('cars').addEventListener('click', e => {

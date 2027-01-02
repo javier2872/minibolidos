@@ -410,17 +410,41 @@ PRIZE = """([type,who])=>{seed(3);loadTrack(0);startRace();count=0;clock=20;paus
 PADS = """()=>['#steer .l','#steer .r','#gas','#brake'].filter(q=>document.querySelector(q).classList.contains('on')).length"""
 
 
-# Doce segundos de la pantalla principal: letreros que salen, los que no casan con su botón y cambios de pedal
-CAPTIONS = """async()=>{const on=q=>$('pads').querySelector(q).classList.contains('on'),said=new Set(),wrong=[];let last='',changes=0;
-  for(const end=performance.now()+12000;performance.now()<end;await new Promise(requestAnimationFrame)){const pedal=$('pedals').dataset.say,turn=$('steer').dataset.say;
-    for(const t of [pedal,turn])if(t)said.add(t);if(pedal!==last){changes++;last=pedal}
-    const ok=on('#gas')===(pedal==='Acelera')&&on('#brake')===(pedal==='Frena')&&on('.l')===(turn==='Giro izquierda')&&on('.r')===(turn==='Giro derecha');if(!ok)wrong.push([pedal,turn])}
-  return {said:[...said],wrong:wrong.slice(0,3),changes}}"""
+# Doce segundos de la pantalla principal: mensajes que salen, lo más que tarda uno en decir lo que pulsa el coche y cambios de pedal
+LESSON = """async()=>{const on=q=>$('pads').querySelector(q).classList.contains('on'),said=new Set();let last='',changes=0,wrongSince=0,late=0;
+  for(const end=performance.now()+12000;performance.now()<end;await new Promise(requestAnimationFrame)){const text=$('say').textContent,pedal=on('#brake')?'Frena':on('#gas')?'Acelera':'';
+    said.add(text);if(pedal!==last){changes++;last=pedal}
+    const right=pedal==='Frena'?pedal:on('.l')?'Giro izquierda':on('.r')?'Giro derecha':pedal;
+    if(text===right)wrongSince=0;else{wrongSince||=performance.now();late=Math.max(late,performance.now()-wrongSince)}}
+  return {said:[...said],late:Math.round(late),changes}}"""
 
 
 # Salirse en la eliminación: píxeles rojos del letrero debajo del coche, con puntos y sin ellos
 LOSS = """()=>{const red=()=>{render(0);const z=$('view').width/innerWidth,d=$('view').getContext('2d').getImageData(innerWidth*z*.2,innerHeight*z*.1,innerWidth*z*.6,innerHeight*z*.6).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]===227&&d[i+1]===38&&d[i+2]===46)n++;return n};
   mode=2;game.run=newRun();startRace();count=0;clock=20;paused=false;lookAtMe();const before=red();game.onPoints('Fuera',-50,false);render(.3);const after=red();paused=true;return after-before}"""
+
+
+def test_random(page):
+    """Carrera suelta al azar: cada vez otro circuito, el marcador dice cuál y los demás modos no cambian"""
+    page.evaluate("store.set('track',4);mode=0;goHome()")
+    page.tap('#random')
+    check('al azar: queda marcado solo el dado', page.evaluate("[...document.querySelectorAll('#tracks [aria-pressed=true]')].map(b=>b.id).join()") == 'random')
+    page.tap('#go')
+    page.tap('#go')
+    page.wait_for_timeout(200)
+    check('  el marcador dice qué circuito ha tocado', page.inner_text('#keys') == page.evaluate('TRACKS[trackId].name'), page.inner_text('#keys'))
+    drawn = page.evaluate('[...Array(150)].map(()=>{startRace();return trackId})')
+    check('  salen todos y nunca dos veces seguidas', len(set(drawn)) == page.evaluate('TRACKS.length') and all(a != b for a, b in zip(drawn, drawn[1:])), drawn[:12])
+    check('  se recuerda al volver a abrir', page.evaluate("store.get('random')") == '1')
+    page.evaluate("game.cup=newCup();startRace()")
+    check('  el campeonato sigue su orden', page.evaluate('trackId===cup.order[0]'))
+    page.evaluate("goHome()")
+    page.tap('#tracks button[data-i="1"]')
+    page.evaluate('startRace()')
+    page.wait_for_timeout(200)  # el marcador se pone al día en el siguiente dibujo
+    ran = [page.evaluate('trackId'), page.is_visible('#keys')]
+    check('  al tocar un circuito se corre ese', ran == [1, False], ran)
+    page.evaluate("store.set('track',0);goHome()")
 
 
 def test_loss(page):
@@ -436,14 +460,16 @@ def test_demo(page):
     check('menú: mandos de muestra encima del panel', box['y'] >= 0 and box['y'] + box['height'] <= panel['y'], [box, panel['y']])
     check('  se encienden solos y no se pueden tocar', page.evaluate(PADS) > 0 and page.evaluate("getComputedStyle($('gas')).pointerEvents==='none'"))
     shot(page, 'mandos')
-    seen = page.evaluate(CAPTIONS)
-    check('  el letrero dice lo que hace el botón encendido', not seen['wrong'] and {'Acelera', 'Frena'} <= set(seen['said']), seen)
+    left, lesson, right = (page.locator(q).bounding_box() for q in ('#steer', '#lesson', '#pedals'))
+    check('  el tutorial va entre las flechas y los pedales, sin pisarlos', left['x'] + left['width'] <= lesson['x'] and lesson['x'] + lesson['width'] <= right['x'], [left, lesson, right])
+    seen = page.evaluate(LESSON)
+    check('  dice lo que pulsa el coche', seen['late'] < 1000 and {'Acelera', 'Frena'} <= set(seen['said']) and len(seen['said']) >= 3, seen)
     check('  el gas y el freno no parpadean', seen['changes'] <= 16, seen)
     page.tap('#go')
     check('  al elegir coche no estorban', not page.is_visible('#pads'))
     page.tap('#go')
     page.wait_for_timeout(200)
-    check('  en la carrera, los de siempre y sueltos', page.evaluate("!$('pads').classList.contains('demo')&&!$('pads').hidden") and page.evaluate(PADS) == 0)
+    check('  en la carrera, los de siempre, sueltos y sin tutorial', not page.is_visible('#lesson') and page.evaluate("!$('pads').classList.contains('demo')&&!$('pads').hidden") and page.evaluate(PADS) == 0)
     page.set_viewport_size({'width': 760, 'height': 360})
     page.evaluate('goHome()')
     page.wait_for_timeout(300)
@@ -641,7 +667,7 @@ def test_menu(page):
     page.wait_for_timeout(300)
     check('recuerda modo y dificultad', page.evaluate('mode===1&&level===0'))
     page.tap('#modes button:nth-child(1)')
-    page.tap('#tracks button:nth-child(3)')
+    page.tap('#tracks button[data-i="2"]')
     begin(page)
     check('carrera suelta en el circuito elegido', page.evaluate("track.name==='Puerto Blanco'&&cup===null&&state==='race'"))
     page.evaluate('goHome()')
@@ -694,6 +720,7 @@ def main():
         test_signals(page)
         test_demo(page)
         test_loss(page)
+        test_random(page)
         test_pickups(page)
         test_effects(page)
         test_covers_and_night(page)

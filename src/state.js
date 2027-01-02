@@ -22,6 +22,7 @@ export const saved = (k, max, def) => {
   return v === null ? def : Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
 };
 export const game = {
+  random: store.get('random') === '1', // carrera suelta en un circuito al azar
   trackId: saved('track', TRACKS.length - 1, 0),
   mode: saved('mode', MODES.length - 1, 0),
   level: saved('level', 2, 1),
