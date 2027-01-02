@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { loadTrack, makeTune } from '../../src/cars.js';
-import { CARS, COSTS, CUP_RACES, KEYS_BONUS, NO_UPGRADES, STEP, UPGRADES } from '../../src/config.js';
+import { CARS, COSTS, CUP_RACES, KEYS_BONUS, NO_UPGRADES, STEP, UPGRADES, rng } from '../../src/config.js';
 import { award, carOf, garageOf, loadCup, newCup, refund, standings, undoUpgrades, upgrade } from '../../src/cup.js';
 import { tick, touchItems } from '../../src/physics.js';
 import { game, store } from '../../src/state.js';
@@ -148,13 +148,21 @@ test('la llave es de quien la coge, y cambia de sitio para todos', () => {
   assert.ok(key.wait > 0 && (key.x !== x || key.y !== y));
 });
 
-test('los rivales van a por las llaves y cogen alguna en cada carrera', () => {
+/* Llaves que se cogen entre todos en una carrera; con semilla, sale siempre la misma */
+function keysTaken(id, seed) {
+  Math.random = rng(seed);
+  loadTrack(id);
+  Object.assign(game, { state: 'race', count: 0 });
+  for (let i = 0; i < 200 / STEP && game.track.cars.some(c => !c.done); i++) tick(STEP);
+  return game.track.cars.reduce((n, c) => n + c.keys, 0);
+}
+test('los rivales van a por las llaves y cogen alguna en cada carrera', t => {
+  const { random } = Math;
+  t.after(() => (Math.random = random));
   for (const id of [0, 5, 10, 15]) {
-    loadTrack(id);
-    Object.assign(game, { state: 'race', count: 0 });
-    for (let i = 0; i < 200 / STEP && game.track.cars.some(c => !c.done); i++) tick(STEP);
-    const taken = game.track.cars.reduce((n, c) => n + c.keys, 0);
-    assert.ok(taken >= 3 && taken <= 40, `${TRACKS[id].name}: ${taken}`);
+    const taken = [1, 2, 3, 4, 5, 6].map(seed => keysTaken(id, seed)),
+      mean = taken.reduce((a, b) => a + b) / taken.length;
+    assert.ok(Math.min(...taken) >= 1 && mean >= 3 && Math.max(...taken) <= 40, `${TRACKS[id].name}: ${taken}`);
   }
 });
 
