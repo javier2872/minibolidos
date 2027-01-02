@@ -302,7 +302,7 @@ def test_elimination(page):
     page.tap('#modes button:nth-child(3)')
     begin(page)
     check('eliminación: empieza sin ningún obstáculo', page.evaluate("run.round===0&&state==='race'&&track.items.every(i=>i.type==='star')&&track.cones.length===0"))
-    page.evaluate("count=0;clock=60;tally={lead:2,clean:1,dirty:false};track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
+    page.evaluate("count=0;clock=60;tally={lead:2,clean:1,outs:0,lifts:0,dirty:false,out:false};track.cars.forEach(c=>{c.done=c.who?70:60});finish()")
     page.wait_for_timeout(2300)
     check('primero: pasa y se guarda', page.inner_text('#title') == '¡Pasas!' and page.evaluate('loadRun().round===1'))
     check('  puntos: el desglose y el total', page.locator('#points li').count() == 4 and page.evaluate('run.points>0&&loadRun().points===run.points'), page.inner_text('#points'))
@@ -410,6 +410,24 @@ PRIZE = """([type,who])=>{seed(3);loadTrack(0);startRace();count=0;clock=20;paus
 PADS = """()=>['#steer .l','#steer .r','#gas','#brake'].filter(q=>document.querySelector(q).classList.contains('on')).length"""
 
 
+# Doce segundos de la pantalla principal: letreros que salen, los que no casan con su botón y cambios de pedal
+CAPTIONS = """async()=>{const on=q=>$('pads').querySelector(q).classList.contains('on'),said=new Set(),wrong=[];let last='',changes=0;
+  for(const end=performance.now()+12000;performance.now()<end;await new Promise(requestAnimationFrame)){const pedal=$('pedals').dataset.say,turn=$('steer').dataset.say;
+    for(const t of [pedal,turn])if(t)said.add(t);if(pedal!==last){changes++;last=pedal}
+    const ok=on('#gas')===(pedal==='Acelera')&&on('#brake')===(pedal==='Frena')&&on('.l')===(turn==='Giro izquierda')&&on('.r')===(turn==='Giro derecha');if(!ok)wrong.push([pedal,turn])}
+  return {said:[...said],wrong:wrong.slice(0,3),changes}}"""
+
+
+# Salirse en la eliminación: píxeles rojos del letrero debajo del coche, con puntos y sin ellos
+LOSS = """()=>{const red=()=>{render(0);const z=$('view').width/innerWidth,d=$('view').getContext('2d').getImageData(innerWidth*z*.2,innerHeight*z*.1,innerWidth*z*.6,innerHeight*z*.6).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]===227&&d[i+1]===38&&d[i+2]===46)n++;return n};
+  mode=2;game.run=newRun();startRace();count=0;clock=20;paused=false;lookAtMe();const before=red();game.onPoints('Fuera',-50,false);render(.3);const after=red();paused=true;return after-before}"""
+
+
+def test_loss(page):
+    check('eliminación: lo que se pierde sale en letras rojas', page.evaluate(LOSS) > 100)
+    page.evaluate('paused=false;mode=0;game.run=null;goHome()')
+
+
 def test_demo(page):
     """En la pantalla principal, los mandos pequeños se encienden solos encima del panel"""
     page.evaluate('paused=false;mode=0;goHome()')
@@ -418,6 +436,9 @@ def test_demo(page):
     check('menú: mandos de muestra encima del panel', box['y'] >= 0 and box['y'] + box['height'] <= panel['y'], [box, panel['y']])
     check('  se encienden solos y no se pueden tocar', page.evaluate(PADS) > 0 and page.evaluate("getComputedStyle($('gas')).pointerEvents==='none'"))
     shot(page, 'mandos')
+    seen = page.evaluate(CAPTIONS)
+    check('  el letrero dice lo que hace el botón encendido', not seen['wrong'] and {'Acelera', 'Frena'} <= set(seen['said']), seen)
+    check('  el gas y el freno no parpadean', seen['changes'] <= 16, seen)
     page.tap('#go')
     check('  al elegir coche no estorban', not page.is_visible('#pads'))
     page.tap('#go')
@@ -672,6 +693,7 @@ def main():
         test_music(page)
         test_signals(page)
         test_demo(page)
+        test_loss(page)
         test_pickups(page)
         test_effects(page)
         test_covers_and_night(page)

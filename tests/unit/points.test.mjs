@@ -4,7 +4,7 @@ import { loadTrack } from '../../src/cars.js';
 import { HALF, LAPS, STEP } from '../../src/config.js';
 import { loadRun, newRun, passRound, saveRun } from '../../src/elimination.js';
 import { tick } from '../../src/physics.js';
-import { PRIZES, addPoints, bestPoints, pointsOf, runPoints, total } from '../../src/points.js';
+import { PRIZES, addPoints, bestPoints, newTally, pointsOf, runPoints, signed, total } from '../../src/points.js';
 import { game, store } from '../../src/state.js';
 
 const kept = new Map();
@@ -15,7 +15,13 @@ beforeEach(() => {
   kept.clear();
   shown = [];
   Object.assign(game, { car: 0, level: 0, cup: null, state: 'race', count: 0, control: () => ({ steer: 0, gas: false, brake: false }) });
-  Object.assign(game, { onSound() {}, onBeep() {}, onPick() {}, onFinish() {}, onPoints: (what, points) => shown.push([what, points]) });
+  Object.assign(game, {
+    onSound() {},
+    onBeep() {},
+    onPick() {},
+    onFinish() {},
+    onPoints: (what, points, instead) => shown.push(instead ? [what, points, instead] : [what, points]),
+  });
   game.run = newRun();
   loadTrack(0);
   game.track.me.human = true;
@@ -48,7 +54,7 @@ test('acabar la vuelta en cabeza y sin salirse da puntos; por detrás, solo la v
   assert.deepEqual([game.tally.lead, game.tally.clean], [1, 2]);
 });
 
-test('salirse estropea solo esa vuelta, avisa una vez, y pisar el piano no cuenta', () => {
+test('salirse resta una vez y estropea solo esa vuelta; pisar el piano no cuenta', () => {
   const { me } = game.track;
   put(me, 20, HALF + 4);
   tick(STEP);
@@ -56,11 +62,44 @@ test('salirse estropea solo esa vuelta, avisa una vez, y pisar el piano no cuent
   put(me, 20, HALF + 20);
   tick(STEP);
   tick(STEP);
-  assert.deepEqual(shown, [['¡Fuera!', 0]]);
+  assert.deepEqual(shown, [['Fuera', PRIZES.out]]);
+  assert.equal(runPoints(), PRIZES.out);
   crossLine(1, 0.5);
   assert.equal(game.tally.clean, 0);
   crossLine(2, 0.5);
   assert.equal(game.tally.clean, 1);
+});
+
+test('para que una salida reste otra vez hay que volver antes a la pista', () => {
+  const { me } = game.track;
+  for (const off of [HALF + 20, HALF + 4, HALF + 20]) {
+    put(me, 20, off);
+    tick(STEP);
+  }
+  assert.equal(game.tally.outs, 1);
+  put(me, 20);
+  tick(STEP);
+  put(me, 20, HALF + 20);
+  tick(STEP);
+  assert.deepEqual([game.tally.outs, runPoints()], [2, 2 * PRIZES.out]);
+});
+
+test('el helicóptero resta y sustituye a la salida que lo ha traído, no a las anteriores', () => {
+  const { me } = game.track,
+    p = game.track.pts[20];
+  put(me, 20, HALF + 20);
+  tick(STEP);
+  put(me, 20);
+  tick(STEP);
+  put(me, 20, HALF + 20);
+  tick(STEP);
+  put(me, 20, HALF + 28);
+  Object.assign(me, { vx: p.nx * 500, vy: p.ny * 500 });
+  for (let i = 0; i < 0.5 / STEP; i++) tick(STEP);
+  assert.ok(me.wreck);
+  assert.deepEqual([game.tally.outs, game.tally.lifts], [1, 1]);
+  assert.deepEqual(shown.at(-1), ['Helicóptero', PRIZES.lift, true]);
+  assert.equal(runPoints(), PRIZES.out + PRIZES.lift);
 });
 
 test('un choque también estropea la vuelta; el de un rival, no', () => {
@@ -83,7 +122,7 @@ test('un choque también estropea la vuelta; el de un rival, no', () => {
 });
 
 test('el desglose: todo multiplicado por la dificultad, y los obstáculos solo si se gana', () => {
-  const tally = { lead: 2, clean: LAPS, dirty: false };
+  const tally = { ...newTally(), lead: 2, clean: LAPS };
   game.run.round = 4;
   const easy = total(pointsOf(tally, true));
   assert.equal(easy, 500 + 200 + 300 + 200 + 80);
@@ -92,22 +131,35 @@ test('el desglose: todo multiplicado por la dificultad, y los obstáculos solo s
   game.run.level = 2;
   assert.equal(total(pointsOf(tally, true)), 2 * easy);
   assert.equal(total(pointsOf(tally, false)), 2 * (200 + 300 + 200));
-  assert.deepEqual(pointsOf({ lead: 0, clean: 0, dirty: true }, false), []);
+  assert.deepEqual(pointsOf({ ...newTally(), dirty: true }, false), []);
+  const bad = pointsOf({ ...newTally(), outs: 2, lifts: 1 }, false);
+  assert.deepEqual(bad, [
+    ['Salidas de pista: 2', 2 * 2 * PRIZES.out],
+    ['Helicópteros: 1', 2 * PRIZES.lift],
+  ]);
+  assert.deepEqual([signed(-1500), signed(75)], ['−1.500', '+75']);
 });
 
 test('los puntos se suman de un circuito a otro, se guardan y quedan de récord aunque te eliminen', () => {
-  game.tally = { lead: 1, clean: 1, dirty: false };
+  game.tally = { ...newTally(), lead: 1, clean: 1 };
   assert.equal(runPoints(), 200);
   assert.deepEqual([addPoints(true).record, game.run.points, bestPoints()], [true, 700, 700]);
   passRound(1);
   assert.equal(loadRun().points, 700);
-  game.tally = { lead: 1, clean: 0, dirty: true };
+  game.tally = { ...newTally(), lead: 1, dirty: true };
   addPoints(false);
   passRound(2);
   assert.deepEqual([loadRun(), bestPoints()], [null, 800]);
   game.run = newRun();
-  game.tally = { lead: 1, clean: 0, dirty: false };
+  game.tally = { ...newTally(), lead: 1 };
   assert.deepEqual([addPoints(false).record, bestPoints()], [false, 800]);
+});
+
+test('la eliminación puede ir en negativo: se guarda así y no es récord', () => {
+  game.tally = { ...newTally(), lifts: 5 };
+  assert.deepEqual([addPoints(true).record, game.run.points, bestPoints()], [false, -250, 0]);
+  passRound(1);
+  assert.equal(loadRun().points, -250);
 });
 
 test('una eliminación guardada de antes, sin puntos, sigue valiendo; con puntos imposibles, no', () => {
@@ -115,7 +167,7 @@ test('una eliminación guardada de antes, sin puntos, sigue valiendo; con puntos
   assert.equal(points, 0);
   saveRun(old);
   assert.deepEqual([loadRun().round, loadRun().points], [2, 0]);
-  for (const bad of [-5, 1.5, 'muchos']) {
+  for (const bad of [-1e8, 1e8, 1.5, 'muchos']) {
     saveRun({ ...old, points: bad });
     assert.equal(loadRun(), null, String(bad));
   }

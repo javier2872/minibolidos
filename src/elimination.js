@@ -19,7 +19,7 @@ function validRun(r) {
     listOf(r?.order, TRACKS.length, TRACKS.length - 1) &&
     listOf([r.round], 1, TRACKS.length - 1) &&
     listOf([r.level], 1, LEVELS.length - 1) &&
-    listOf([r.points ?? 0], 1, 1e7) &&
+    listOf([Math.abs(r.points ?? 0)], 1, 1e7) && // se puede estar en negativo
     validCar(r)
   );
 }

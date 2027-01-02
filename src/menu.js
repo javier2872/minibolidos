@@ -6,7 +6,7 @@ import { $ } from './dom.js';
 import { bestRun, loadRun, newRun, passRound, saveRun } from './elimination.js';
 import { clearInput } from './input.js';
 import { musicOn, toggleMusic } from './music.js';
-import { addPoints, bestPoints, written } from './points.js';
+import { addPoints, bestPoints, signed, written } from './points.js';
 import { carShape, fmt, lookAtMe } from './render.js';
 import { game, saved, store } from './state.js';
 import { sampleTrack } from './track.js';
@@ -111,7 +111,7 @@ function homeRun() {
     showMenu(
       'home',
       'Minibólidos',
-      `Solo pasa el primero, y cada circuito trae un obstáculo más. Puntúas por ganar, ir en cabeza y no salirte.${record}`,
+      `Solo pasa el primero, y cada circuito trae un obstáculo más. Ganas puntos por ir en cabeza y sin salirte; salirte y el helicóptero restan.${record}`,
       'Empezar eliminación',
       () => pickCar('Empezar eliminación', beginRun),
     );
@@ -183,7 +183,7 @@ function showResult(pos, times) {
 }
 /* Puntos de la carrera, uno a uno, y el total de la eliminación */
 function listPoints({ list, record }) {
-  const rows = list.map(([what, points]) => `<li>${what}<b>+${written(points)}</b></li>`);
+  const rows = list.map(([what, points]) => `<li>${what}<b${points < 0 ? ' class="minus"' : ''}>${signed(points)}</b></li>`);
   rows.push(`<li>Total${record ? ': ¡récord!' : ''}<b>${written(game.run.points)} pt</b></li>`);
   $('points').innerHTML = rows.join('');
 }

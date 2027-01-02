@@ -1,21 +1,27 @@
 import { $ } from './dom.js';
 import { lightPads } from './input.js';
 import { waiting } from './physics.js';
-import { aiControl } from './rivals.js';
 import { game } from './state.js';
 
-/* En la pantalla principal corre una carrera de muestra: debajo se ven los mandos, encendiéndose según conduce tu coche */
+/* En la pantalla principal corre una carrera de muestra: debajo se ven los mandos que pulsa tu coche y qué hace cada uno */
 const ROOM = 92, // alto libre que hace falta, en px
-  HOLD = 0.14; // segundos que un botón sigue encendido como mínimo, para que no parpadee
-const since = { l: -9, r: -9, brake: -9 };
-const lit = (name, on, now) => {
-  if (on) since[name] = now;
-  return now - since[name] < HOLD;
-};
-function lights({ steer, gas, brake }, now) {
-  const left = lit('l', steer < -0.35, now),
-    right = lit('r', steer > 0.35, now) && steer > -0.35;
-  return { x: right ? 1 : left ? -1 : 0, gas, brake: lit('brake', brake, now) };
+  TURN = 0.3, // segundos que una flecha sigue encendida como mínimo, para que no parpadee
+  SAY = { '-1': 'Giro izquierda', 0: '', 1: 'Giro derecha' };
+let side = 0,
+  since = -9;
+/* Hacia dónde gira: cambia de flecha al momento, pero no la suelta hasta pasado un rato */
+function arrowOf(steer, now) {
+  const wants = Math.abs(steer) > 0.35 ? Math.sign(steer) : 0;
+  if (wants) since = now;
+  if (wants || now - since > TURN) side = wants;
+  return side;
+}
+function teach({ steer }, pedal) {
+  const x = arrowOf(steer, performance.now() / 1000),
+    brake = pedal === 'brake';
+  lightPads({ x, gas: !brake, brake });
+  $('steer').dataset.say = SAY[x];
+  $('pedals').dataset.say = brake ? 'Frena' : 'Acelera';
 }
 /* Al quitarse, los botones quedan sueltos: si no, la carrera empezaría con alguno encendido */
 function hideDemo(pads) {
@@ -35,5 +41,5 @@ export function playDemo() {
   pads.hidden = false;
   pads.style.setProperty('--free', `${Math.round(free)}px`);
   const { me } = game.track;
-  lightPads(waiting(me) ? { x: 0, gas: false, brake: false } : lights(aiControl(me), performance.now() / 1000));
+  if (me.shown && !waiting(me)) teach(me.shown, me.pedal.name);
 }

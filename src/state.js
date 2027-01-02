@@ -37,8 +37,8 @@ export const game = {
   onSound: () => {}, // sonidos de tu coche: crash, fall, drop, bump, skid, lastLap, lamp, go o vent (los hace effects)
   /** @type {(type: string, car: any) => void} */
   onPick: () => {}, // alguien coge el turbo (star) o una llave (wrench)
-  /** @type {(what: string, points: number) => void} */
-  onPoints: () => {}, // puntos ganados en la eliminación; 0 si se ha estropeado la vuelta limpia
+  /** @type {(what: string, points: number, instead: boolean) => void} */
+  onPoints: () => {}, // puntos de la eliminación, ganados o perdidos; instead: en lugar del último que restaba
   tally: null, // puntos de esta carrera (points)
   track: null,
   state: 'menu',

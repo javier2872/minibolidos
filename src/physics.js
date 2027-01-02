@@ -1,6 +1,6 @@
 import { CONE, CRASH, EDGE, HALF, JUMP, LAPS, PHYS, RADIUS, mod } from './config.js';
-import { aiControl, slipUp } from './rivals.js';
-import { countLap, spoilLap, watchRoad } from './points.js';
+import { aiControl, slipUp, teacherControl } from './rivals.js';
+import { countLap, countLift, watchRoad } from './points.js';
 import { game } from './state.js';
 import { moveKey, sameLevel } from './track.js';
 
@@ -23,6 +23,12 @@ function surface(car) {
 function burnBoost(car, dt) {
   if (car.human && car.boost > 0 && car.boost <= dt) game.onSound('vent');
   car.boost -= dt;
+}
+function controlOf(car, dt) {
+  if (car.human) return game.control();
+  if (game.state !== 'menu' || car !== game.track.me) return aiControl(car);
+  car.shown = teacherControl(car, dt); // lo que enseñan los mandos de muestra
+  return car.shown;
 }
 function driveCar(car, ctl, dt) {
   const s = surface(car),
@@ -108,7 +114,7 @@ function crash(car, fall) {
   });
   if (!car.human) return;
   game.onSound(fall ? 'fall' : 'crash');
-  spoilLap();
+  countLift();
 }
 function rescue(car, dt) {
   if (!car.wreck) return;
@@ -123,9 +129,9 @@ function moveCar(car, dt) {
     car.safe -= dt;
     return;
   }
-  if (!car.human) slipUp(car, dt);
+  if (!car.human && !car.shown) slipUp(car, dt);
   if (car.air > 0) fly(car, dt);
-  else driveCar(car, car.human ? game.control() : aiControl(car), dt);
+  else driveCar(car, controlOf(car, dt), dt);
   dragCone(car, dt);
   locate(car);
   if (car.human) watchRoad(car);

@@ -1,5 +1,6 @@
 import { INK, at, label, rect } from './pen.js';
 import { blob } from './scenery.js';
+import { signed } from './points.js';
 import { game } from './state.js';
 
 /* Lo que se ve al coger el turbo o una llave: una onda, bloques que saltan y, en tu coche, qué has cogido */
@@ -54,8 +55,20 @@ function sign(g, text, spot, color) {
   label(g, text, [spot[0] + 2.5, spot[1] + 2.5, spot[2]], INK);
   label(g, text, spot, color);
 }
+/* Lo que se pierde, en rojo. El borde claro hace que se lea también en los suelos naranjas, en la lava y de noche */
+function loss(g, text, spot) {
+  g.lineJoin = 'round';
+  g.lineWidth = 6;
+  g.strokeStyle = '#fff6dc';
+  g.font = `${spot[2]}px "Jersey 10","Arial Narrow",Arial,sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.strokeText(text, spot[0], spot[1]);
+  label(g, text, spot, '#e3262e');
+}
 /* Puntos de la eliminación, uno debajo de otro si llegan a la vez */
-export function addPoints(what, points) {
+export function addPoints(what, points, instead) {
+  if (instead) shown = shown.filter(p => p.type !== 'points' || p.good);
   const row = shown.filter(p => p.type === 'points' && p.t < 0.4).length;
   shown.push({
     type: 'points',
@@ -65,14 +78,17 @@ export function addPoints(what, points) {
     t: 0,
     bits: null,
     loop: game.track,
-    text: points ? `${what} +${points}` : what,
+    text: `${what} ${signed(points)}`,
     row,
     good: points > 0,
   });
 }
 function drawPoints(g, { car, t, text, row, good }) {
   const scale = Math.min(1, t / 0.12) * Math.min(1, (LONGER - t) / 0.2);
-  at(g, { x: car.x, y: car.y + 62 + 38 * row, scale }, () => sign(g, text, [0, 0, 38], good ? '#fff' : '#ff6a5a'));
+  at(g, { x: car.x, y: car.y + 62 + 38 * row, scale }, () => {
+    if (good) sign(g, text, [0, 0, 38], '#fff');
+    else loss(g, text, [0, 0, 38]);
+  });
 }
 /* Sube desde tu coche, se queda un momento y se encoge */
 function drawPrize(g, { type, car, t }) {
